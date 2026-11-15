@@ -41,20 +41,34 @@ exports.closeExpiredAuctions = async () => {
       await Bid.updateMany({ material: material._id, _id: { $ne: winningBid._id } }, { status: 'lost' })
       await Bid.findByIdAndUpdate(winningBid._id, { status: 'won' })
 
-      // Create transaction (amounts in paise — bidAmount is per-unit in paise, totalAmount = bidAmount * quantity)
-      const totalAmount = winningBid.amount * material.quantity
+      // Create transaction in Rupees using configured platform settings
+      const { getPlatformSettings } = require('./transactionReconciler')
+      const settings = await getPlatformSettings()
+      const bidUnitRate = Number(winningBid.amount)
+      const qty = Number(material.quantity) || 1
+      const totalAmount = Math.round(bidUnitRate * qty)
+
       await Transaction.create({
-        material:   material._id,
-        buyer:      winningBid.bidder._id,
-        seller:     material.seller,
-        winningBid: winningBid._id,
-        bidAmount:  winningBid.amount,
-        quantity:   material.quantity,
-        unit:       material.unit,
+        material:        material._id,
+        buyer:           winningBid.bidder._id,
+        seller:          material.seller,
+        winningBid:      winningBid._id,
+        ratePerKg:       bidUnitRate,
+        bidAmount:       bidUnitRate,
+        initialQuantity: qty,
+        quantity:        qty,
+        unit:            material.unit || 'kg',
         totalAmount,
-        paymentStatus: 'advance_pending',
-        advanceStatus: 'pending',
-        advancePercentage: 10, // default; admin can change via settings
+        finalAmount:     totalAmount,
+        buyerCommissionRate:  settings.buyerCommission,
+        sellerCommissionRate: settings.sellerCommission,
+        advancePercentage: settings.advancePercentage,
+        advancePaid:     false,
+        balancePaid:     false,
+        orderStatus:     'ORDER_PLACED',
+        paymentStatus:   'PENDING',
+        paymentMethod:   'none',
+        paymentProvider: 'none',
       })
 
       // Notify winner

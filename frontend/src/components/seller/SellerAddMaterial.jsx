@@ -1,12 +1,25 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useState, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Upload, CheckCircle2, X, Plus, Eye } from 'lucide-react'
+import {
+  Upload,
+  CheckCircle2,
+  X,
+  Plus,
+  Eye,
+  Laptop,
+  Camera,
+  Smartphone,
+  RefreshCw,
+  AlertCircle,
+  Image as ImageIcon,
+} from 'lucide-react'
 import { materialsAPI } from '../../services/api'
+import { isMobileDevice } from '../../utils/imageUrl'
 import toast from 'react-hot-toast'
 import './SellerComponents.css'
 
 const CATEGORIES = ['Iron & Steel', 'Copper', 'Aluminium', 'Paper', 'Plastic', 'Wood', 'E-Waste', 'Industrial', 'Other']
-const UNITS      = ['kg', 'tonnes', 'pieces', 'litres']
+const UNITS      = ['kg', 'tonnes', 'pieces']
 const STEPS      = ['Material Info', 'Images & Stock', 'Pricing & Auction', 'Review & Publish']
 
 const initForm = {
@@ -20,40 +33,311 @@ const initForm = {
   agreedToTerms: false,
 }
 
+/**
+ * Live Camera Viewfinder Modal for Laptop / Desktop webcam snapshot
+ */
+function CameraCaptureModal({ isOpen, onClose, onPhotoCaptured }) {
+  const videoRef = useRef(null)
+  const [stream, setStream] = useState(null)
+  const [capturedBlob, setCapturedBlob] = useState(null)
+  const [previewSrc, setPreviewSrc] = useState(null)
+  const [cameraError, setCameraError] = useState(null)
+  const [facingMode, setFacingMode] = useState('environment')
+
+  useEffect(() => {
+    if (!isOpen) {
+      if (stream) {
+        stream.getTracks().forEach((t) => t.stop())
+        setStream(null)
+      }
+      setCapturedBlob(null)
+      setPreviewSrc(null)
+      return
+    }
+
+    let activeStream = null
+
+    async function startCamera() {
+      setCameraError(null)
+      try {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          throw new Error('Camera is not supported on this browser.')
+        }
+        const mediaStream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: { ideal: facingMode },
+            width: { ideal: 1280 },
+            height: { ideal: 720 },
+          },
+          audio: false,
+        })
+        activeStream = mediaStream
+        setStream(mediaStream)
+        if (videoRef.current) {
+          videoRef.current.srcObject = mediaStream
+        }
+      } catch (err) {
+        console.error('Camera access error:', err)
+        setCameraError(
+          err.message || 'Unable to access camera. Please allow camera permissions in your browser.'
+        )
+      }
+    }
+
+    startCamera()
+
+    return () => {
+      if (activeStream) {
+        activeStream.getTracks().forEach((t) => t.stop())
+      }
+    }
+  }, [isOpen, facingMode])
+
+  const stopCamera = () => {
+    if (stream) {
+      stream.getTracks().forEach((t) => t.stop())
+      setStream(null)
+    }
+    setCapturedBlob(null)
+    setPreviewSrc(null)
+  }
+
+  const takeSnapshot = () => {
+    if (!videoRef.current) return
+    const video = videoRef.current
+    const canvas = document.createElement('canvas')
+    canvas.width = video.videoWidth || 640
+    canvas.height = video.videoHeight || 480
+    const ctx = canvas.getContext('2d')
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height)
+
+    canvas.toBlob((blob) => {
+      if (!blob) return
+      setCapturedBlob(blob)
+      setPreviewSrc(URL.createObjectURL(blob))
+    }, 'image/jpeg', 0.9)
+  }
+
+  const handleConfirm = () => {
+    if (!capturedBlob) return
+    const file = new File([capturedBlob], `scrap_photo_${Date.now()}.jpg`, { type: 'image/jpeg' })
+    onPhotoCaptured(file)
+    stopCamera()
+    onClose()
+  }
+
+  const handleRetake = () => {
+    setCapturedBlob(null)
+    setPreviewSrc(null)
+  }
+
+  const toggleFacing = () => {
+    setFacingMode((prev) => (prev === 'environment' ? 'user' : 'environment'))
+  }
+
+  if (!isOpen) return null
+
+  return (
+    <div className="camera-modal-backdrop" onClick={onClose}>
+      <div className="camera-modal-content" onClick={(e) => e.stopPropagation()}>
+        {/* Header */}
+        <div className="camera-modal-header">
+          <div className="camera-modal-title">
+            <Camera size={18} style={{ color: '#22c55e' }} />
+            <span>Take Material Photo</span>
+          </div>
+          <button
+            type="button"
+            className="btn btn-ghost btn-icon"
+            style={{ color: '#94a3b8' }}
+            onClick={() => {
+              stopCamera()
+              onClose()
+            }}
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        {/* Viewfinder Area */}
+        <div className="camera-viewfinder">
+          {cameraError ? (
+            <div style={{ padding: 24, textAlign: 'center', color: '#f87171' }}>
+              <AlertCircle size={36} style={{ margin: '0 auto 12px' }} />
+              <p style={{ margin: 0, fontSize: '0.85rem' }}>{cameraError}</p>
+            </div>
+          ) : previewSrc ? (
+            <img src={previewSrc} alt="Snapped Scrap Material" />
+          ) : (
+            <>
+              <video
+                ref={videoRef}
+                autoPlay
+                playsInline
+                muted
+                style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+              />
+              <div className="camera-crosshairs" />
+            </>
+          )}
+        </div>
+
+        {/* Controls */}
+        <div className="camera-modal-footer">
+          {previewSrc ? (
+            <>
+              <button
+                type="button"
+                className="btn btn-ghost"
+                style={{ color: '#ffffff' }}
+                onClick={handleRetake}
+              >
+                <RefreshCw size={14} /> Retake
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                style={{ background: '#16a34a', borderColor: '#16a34a' }}
+                onClick={handleConfirm}
+              >
+                <CheckCircle2 size={15} /> Use This Photo
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                style={{ color: '#94a3b8' }}
+                onClick={toggleFacing}
+                title="Switch Camera"
+              >
+                Switch Lens
+              </button>
+
+              <button
+                type="button"
+                className="camera-shutter-btn"
+                onClick={takeSnapshot}
+                title="Capture Photo"
+              >
+                <Camera size={26} />
+              </button>
+
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                style={{ color: '#94a3b8' }}
+                onClick={() => {
+                  stopCamera()
+                  onClose()
+                }}
+              >
+                Cancel
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export default function SellerAddMaterial({ setTitle }) {
-  useEffect(() => setTitle('Add Material'), [])
+  useEffect(() => setTitle('Add Material'), [setTitle])
   const navigate = useNavigate()
-  const [step,    setStep]    = useState(0)
-  const [form,    setForm]    = useState(initForm)
+  const [step, setStep] = useState(0)
+  const [form, setForm] = useState(initForm)
   const [loading, setLoading] = useState(false)
   const [previewUrls, setPreviewUrls] = useState([])
 
+  // Modal and Ref states for dual photo choices
+  const [showCameraModal, setShowCameraModal] = useState(false)
+  const fileInputRef = useRef(null)
+  const cameraInputRef = useRef(null)
+
   const set = (k) => (e) => {
     const val = e.target.type === 'checkbox' ? e.target.checked : e.target.value
-    setForm(f => ({ ...f, [k]: val }))
+    setForm((f) => ({ ...f, [k]: val }))
   }
 
   const handleImageAdd = (e) => {
-    const files = Array.from(e.target.files)
-    if (form.images.length + files.length > 6) { toast.error('Maximum 6 images allowed'); return }
-    setForm(f => ({ ...f, images: [...f.images, ...files] }))
-    setPreviewUrls(prev => [...prev, ...files.map(f => URL.createObjectURL(f))])
+    const files = Array.from(e.target.files || [])
+    if (files.length === 0) return
+    if (form.images.length + files.length > 6) {
+      toast.error('Maximum 6 images allowed')
+      return
+    }
+    setForm((f) => ({ ...f, images: [...f.images, ...files] }))
+    setPreviewUrls((prev) => [...prev, ...files.map((f) => URL.createObjectURL(f))])
+    // Reset inputs
+    if (fileInputRef.current) fileInputRef.current.value = ''
+    if (cameraInputRef.current) cameraInputRef.current.value = ''
+  }
+
+  const handleSinglePhotoCaptured = (file) => {
+    if (form.images.length >= 6) {
+      toast.error('Maximum 6 images allowed')
+      return
+    }
+    setForm((f) => ({ ...f, images: [...f.images, file] }))
+    setPreviewUrls((prev) => [...prev, URL.createObjectURL(file)])
+    toast.success('Material photo added!')
   }
 
   const removeImage = (i) => {
-    setForm(f => ({ ...f, images: f.images.filter((_, idx) => idx !== i) }))
-    setPreviewUrls(prev => prev.filter((_, idx) => idx !== i))
+    setForm((f) => ({ ...f, images: f.images.filter((_, idx) => idx !== i) }))
+    setPreviewUrls((prev) => prev.filter((_, idx) => idx !== i))
+  }
+
+  // Camera Option Trigger
+  const handleCameraOptionClick = () => {
+    if (form.images.length >= 6) {
+      toast.error('Maximum 6 photos allowed. Please remove one to add more.')
+      return
+    }
+    if (isMobileDevice()) {
+      // On mobile phones, native camera capture provides the best native shutter experience
+      if (cameraInputRef.current) {
+        cameraInputRef.current.click()
+      }
+    } else {
+      // On laptops / desktops, open the live webcam capture viewfinder
+      setShowCameraModal(true)
+    }
+  }
+
+  // Laptop / Computer File Upload Trigger
+  const handleLaptopUploadClick = () => {
+    if (form.images.length >= 6) {
+      toast.error('Maximum 6 photos allowed. Please remove one to add more.')
+      return
+    }
+    if (fileInputRef.current) {
+      fileInputRef.current.click()
+    }
   }
 
   const validateStep = () => {
     if (step === 0) {
-      if (!form.name || !form.category) { toast.error('Material name and category are required'); return false }
+      if (!form.name || !form.category) {
+        toast.error('Material name and category are required')
+        return false
+      }
     }
     if (step === 1) {
-      if (!form.quantity || !form.location) { toast.error('Quantity and location are required'); return false }
+      if (!form.quantity || !form.location) {
+        toast.error('Quantity and location are required')
+        return false
+      }
     }
     if (step === 2) {
-      if (!form.startingPrice || !form.minBidIncrement || !form.auctionStartDate || !form.auctionEndDate) {
+      if (
+        !form.startingPrice ||
+        !form.minBidIncrement ||
+        !form.auctionStartDate ||
+        !form.auctionEndDate
+      ) {
         toast.error('Please fill all pricing and auction fields')
         return false
       }
@@ -61,17 +345,23 @@ export default function SellerAddMaterial({ setTitle }) {
         toast.error('Auction end date must be after start date')
         return false
       }
-      if (parseFloat(form.startingPrice) <= 0) { toast.error('Starting price must be greater than 0'); return false }
+      if (parseFloat(form.startingPrice) <= 0) {
+        toast.error('Starting price must be greater than 0')
+        return false
+      }
     }
     if (step === 3) {
-      if (!form.agreedToTerms) { toast.error('Please agree to the auction terms'); return false }
+      if (!form.agreedToTerms) {
+        toast.error('Please agree to the auction terms')
+        return false
+      }
     }
     return true
   }
 
   const handleNext = () => {
     if (!validateStep()) return
-    setStep(s => s + 1)
+    setStep((s) => s + 1)
   }
 
   const handleSubmit = async () => {
@@ -89,7 +379,7 @@ export default function SellerAddMaterial({ setTitle }) {
         }
       })
       // Images
-      form.images.forEach(img => fd.append('images', img))
+      form.images.forEach((img) => fd.append('images', img))
       await materialsAPI.create(fd)
       toast.success('Material listed successfully!')
       navigate('/seller/materials')
@@ -102,6 +392,34 @@ export default function SellerAddMaterial({ setTitle }) {
 
   return (
     <div className="add-material-page">
+      {/* Live Camera Viewfinder Modal */}
+      <CameraCaptureModal
+        isOpen={showCameraModal}
+        onClose={() => setShowCameraModal(false)}
+        onPhotoCaptured={handleSinglePhotoCaptured}
+      />
+
+      {/* Hidden File Inputs */}
+      {/* 1. Laptop / File input (multiple allowed) */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        hidden
+        accept="image/jpeg,image/png,image/webp,image/jpg"
+        multiple
+        onChange={handleImageAdd}
+      />
+
+      {/* 2. Mobile Camera input (capture="environment" triggers native phone rear camera) */}
+      <input
+        ref={cameraInputRef}
+        type="file"
+        hidden
+        accept="image/*"
+        capture="environment"
+        onChange={handleImageAdd}
+      />
+
       {/* Step progress */}
       <div className="wizard-progress">
         {STEPS.map((s, i) => (
@@ -124,71 +442,195 @@ export default function SellerAddMaterial({ setTitle }) {
             <div className="wizard-form">
               <div className="form-group">
                 <label className="form-label">Material Name *</label>
-                <input className="form-input" placeholder="e.g., MS Plate Scrap" value={form.name} onChange={set('name')} required />
+                <input
+                  className="form-input"
+                  placeholder="e.g., Sheet Iron Scrap Grade A"
+                  value={form.name}
+                  onChange={set('name')}
+                  required
+                />
               </div>
               <div className="grid-2" style={{ gap: 12 }}>
                 <div className="form-group">
                   <label className="form-label">Category *</label>
                   <select className="form-input" value={form.category} onChange={set('category')} required>
                     <option value="">Select category</option>
-                    {CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
+                    {CATEGORIES.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
                   </select>
                 </div>
                 <div className="form-group">
                   <label className="form-label">Material Type</label>
-                  <input className="form-input" placeholder="e.g., HMS 1 & 2, OCC, HDPE" value={form.materialType} onChange={set('materialType')} />
+                  <input
+                    className="form-input"
+                    placeholder="e.g., HMS 1 & 2, OCC, HDPE"
+                    value={form.materialType}
+                    onChange={set('materialType')}
+                  />
                 </div>
               </div>
               <div className="form-group">
                 <label className="form-label">Grade / Quality</label>
-                <input className="form-input" placeholder="e.g., Grade A, Mixed, Prime" value={form.grade} onChange={set('grade')} />
+                <input
+                  className="form-input"
+                  placeholder="e.g., Grade A, Mixed, Prime"
+                  value={form.grade}
+                  onChange={set('grade')}
+                />
               </div>
               <div className="form-group">
                 <label className="form-label">Description</label>
-                <textarea className="form-input" rows={4} placeholder="Describe the material, its condition and any other relevant details..." value={form.description} onChange={set('description')} />
+                <textarea
+                  className="form-input"
+                  rows={4}
+                  placeholder="Describe the material, its condition and any other relevant details..."
+                  value={form.description}
+                  onChange={set('description')}
+                />
               </div>
             </div>
           </div>
         )}
 
-        {/* Step 1: Images & Stock */}
+        {/* Step 1: Images & Stock with Dual Options (Laptop Upload vs Phone Camera) */}
         {step === 1 && (
           <div className="wizard-step-content">
             <h3 className="step-title">Step 2: Images & Stock</h3>
             <div className="wizard-form">
               <div className="form-group">
-                <label className="form-label">Material Images (up to 6)</label>
+                <div className="photo-count-info">
+                  <label className="form-label" style={{ margin: 0 }}>
+                    Material Images (up to 6 photos)
+                  </label>
+                  <span className="photo-count-pill">
+                    {previewUrls.length} / 6 Photos Added
+                  </span>
+                </div>
+
+                {/* ── Two Photo Choices: Laptop File Upload & Phone Camera ── */}
+                <div className="photo-source-selector">
+                  {/* Option 1: Laptop Upload */}
+                  <div
+                    className="photo-source-card laptop"
+                    onClick={handleLaptopUploadClick}
+                    role="button"
+                    tabIndex={0}
+                  >
+                    <div className="photo-source-icon-wrap">
+                      <Laptop size={24} />
+                    </div>
+                    <div className="photo-source-info">
+                      <div className="photo-source-title">
+                        <span>Upload from Laptop</span>
+                        <Upload size={14} style={{ opacity: 0.7 }} />
+                      </div>
+                      <div className="photo-source-desc">
+                        Browse and upload existing photos from your laptop files or folders
+                      </div>
+                      <span className="photo-source-badge badge-blue">
+                        Laptop / PC
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Option 2: Phone Camera / Live Camera */}
+                  <div
+                    className="photo-source-card camera"
+                    onClick={handleCameraOptionClick}
+                    role="button"
+                    tabIndex={0}
+                  >
+                    <div className="photo-source-icon-wrap">
+                      <Camera size={24} />
+                    </div>
+                    <div className="photo-source-info">
+                      <div className="photo-source-title">
+                        <span>Take Photo with Camera</span>
+                        <Smartphone size={14} style={{ opacity: 0.7 }} />
+                      </div>
+                      <div className="photo-source-desc">
+                        Snap scrap photos directly using your phone camera or web camera
+                      </div>
+                      <span className="photo-source-badge badge-green">
+                        Phone Camera
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Photo Previews Grid */}
                 <div className="image-upload-grid">
                   {previewUrls.map((url, i) => (
                     <div key={i} className="img-preview-item">
-                      <img src={url} alt={`preview-${i}`} />
-                      <button type="button" className="img-remove-btn" onClick={() => removeImage(i)}><X size={12} /></button>
+                      <img src={url} alt={`Scrap preview ${i + 1}`} />
+                      <span className="img-order-badge">
+                        {i === 0 ? 'Cover Photo' : `Photo ${i + 1}`}
+                      </span>
+                      <button
+                        type="button"
+                        className="img-remove-btn"
+                        onClick={() => removeImage(i)}
+                        title="Remove photo"
+                      >
+                        <X size={12} />
+                      </button>
                     </div>
                   ))}
+
                   {previewUrls.length < 6 && (
-                    <label className="img-add-slot">
-                      <Plus size={24} />
-                      <span>Add Photo</span>
-                      <input type="file" hidden accept="image/*" multiple onChange={handleImageAdd} />
-                    </label>
+                    <div
+                      className="img-add-slot"
+                      onClick={handleLaptopUploadClick}
+                      style={{ cursor: 'pointer' }}
+                    >
+                      <Plus size={22} />
+                      <span>Add More</span>
+                    </div>
                   )}
                 </div>
+
+                <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: 8 }}>
+                  💡 <strong>Tip:</strong> Clear photos showing material purity, thickness, and condition help your scrap auction attract higher bids.
+                </p>
               </div>
+
               <div className="grid-2" style={{ gap: 12 }}>
                 <div className="form-group">
                   <label className="form-label">Available Quantity *</label>
-                  <input className="form-input" type="number" placeholder="e.g., 15" value={form.quantity} onChange={set('quantity')} min="0.1" step="0.1" required />
+                  <input
+                    className="form-input"
+                    type="number"
+                    placeholder="e.g., 15"
+                    value={form.quantity}
+                    onChange={set('quantity')}
+                    min="0.1"
+                    step="0.1"
+                    required
+                  />
                 </div>
                 <div className="form-group">
                   <label className="form-label">Unit *</label>
                   <select className="form-input" value={form.unit} onChange={set('unit')}>
-                    {UNITS.map(u => <option key={u} value={u}>{u}</option>)}
+                    {UNITS.map((u) => (
+                      <option key={u} value={u}>
+                        {u}
+                      </option>
+                    ))}
                   </select>
                 </div>
               </div>
               <div className="form-group">
                 <label className="form-label">Warehouse / Pickup Location *</label>
-                <input className="form-input" placeholder="City, State — e.g., Pune, Maharashtra" value={form.location} onChange={set('location')} required />
+                <input
+                  className="form-input"
+                  placeholder="City, State — e.g., Pune, Maharashtra"
+                  value={form.location}
+                  onChange={set('location')}
+                  required
+                />
               </div>
               <div className="form-group">
                 <label className="form-label">Stock Availability</label>
@@ -209,16 +651,39 @@ export default function SellerAddMaterial({ setTitle }) {
               <div className="grid-2" style={{ gap: 12 }}>
                 <div className="form-group">
                   <label className="form-label">Starting Price (₹/{form.unit}) *</label>
-                  <input className="form-input" type="number" placeholder="e.g., 28000" value={form.startingPrice} onChange={set('startingPrice')} min="1" required />
+                  <input
+                    className="form-input"
+                    type="number"
+                    placeholder="e.g., 28000"
+                    value={form.startingPrice}
+                    onChange={set('startingPrice')}
+                    min="1"
+                    required
+                  />
                 </div>
                 <div className="form-group">
                   <label className="form-label">Min. Bid Increment (₹) *</label>
-                  <input className="form-input" type="number" placeholder="e.g., 500" value={form.minBidIncrement} onChange={set('minBidIncrement')} min="1" required />
+                  <input
+                    className="form-input"
+                    type="number"
+                    placeholder="e.g., 500"
+                    value={form.minBidIncrement}
+                    onChange={set('minBidIncrement')}
+                    min="1"
+                    required
+                  />
                 </div>
               </div>
               <div className="form-group confidential-field">
                 <label className="form-label">🔒 Minimum Acceptable Price (₹/{form.unit})</label>
-                <input className="form-input" type="number" placeholder="Your private reserve price" value={form.minAcceptablePrice} onChange={set('minAcceptablePrice')} min="1" />
+                <input
+                  className="form-input"
+                  type="number"
+                  placeholder="Your private reserve price"
+                  value={form.minAcceptablePrice}
+                  onChange={set('minAcceptablePrice')}
+                  min="1"
+                />
                 <p className="form-hint" style={{ color: 'var(--amber-600)', fontWeight: 500 }}>
                   This price is confidential — it is never shown to buyers or included in any public response.
                 </p>
@@ -226,16 +691,34 @@ export default function SellerAddMaterial({ setTitle }) {
               <div className="grid-2" style={{ gap: 12 }}>
                 <div className="form-group">
                   <label className="form-label">Auction Start Date & Time *</label>
-                  <input className="form-input" type="datetime-local" value={form.auctionStartDate} onChange={set('auctionStartDate')} required />
+                  <input
+                    className="form-input"
+                    type="datetime-local"
+                    value={form.auctionStartDate}
+                    onChange={set('auctionStartDate')}
+                    required
+                  />
                 </div>
                 <div className="form-group">
                   <label className="form-label">Auction End Date & Time *</label>
-                  <input className="form-input" type="datetime-local" value={form.auctionEndDate} onChange={set('auctionEndDate')} required />
+                  <input
+                    className="form-input"
+                    type="datetime-local"
+                    value={form.auctionEndDate}
+                    onChange={set('auctionEndDate')}
+                    required
+                  />
                 </div>
               </div>
               <div className="form-group">
                 <label className="form-label">Pickup / Delivery Terms</label>
-                <textarea className="form-input" rows={3} placeholder="e.g., Buyer arranges pickup. Weighment at buyer's premises." value={form.deliveryTerms} onChange={set('deliveryTerms')} />
+                <textarea
+                  className="form-input"
+                  rows={3}
+                  placeholder="e.g., Buyer arranges pickup. Weighment at buyer's premises."
+                  value={form.deliveryTerms}
+                  onChange={set('deliveryTerms')}
+                />
               </div>
             </div>
           </div>
@@ -248,41 +731,99 @@ export default function SellerAddMaterial({ setTitle }) {
             <div className="review-grid">
               <div className="review-card">
                 <h4>Material Information</h4>
-                <div className="review-row"><span>Name</span><strong>{form.name}</strong></div>
-                <div className="review-row"><span>Category</span><strong>{form.category}</strong></div>
-                <div className="review-row"><span>Type</span><strong>{form.materialType || '—'}</strong></div>
-                <div className="review-row"><span>Grade</span><strong>{form.grade || '—'}</strong></div>
+                <div className="review-row">
+                  <span>Name</span>
+                  <strong>{form.name}</strong>
+                </div>
+                <div className="review-row">
+                  <span>Category</span>
+                  <strong>{form.category}</strong>
+                </div>
+                <div className="review-row">
+                  <span>Type</span>
+                  <strong>{form.materialType || '—'}</strong>
+                </div>
+                <div className="review-row">
+                  <span>Grade</span>
+                  <strong>{form.grade || '—'}</strong>
+                </div>
               </div>
               <div className="review-card">
                 <h4>Stock Details</h4>
-                <div className="review-row"><span>Quantity</span><strong>{form.quantity} {form.unit}</strong></div>
-                <div className="review-row"><span>Location</span><strong>{form.location}</strong></div>
-                <div className="review-row"><span>Images</span><strong>{form.images.length} uploaded</strong></div>
+                <div className="review-row">
+                  <span>Quantity</span>
+                  <strong>
+                    {form.quantity} {form.unit}
+                  </strong>
+                </div>
+                <div className="review-row">
+                  <span>Location</span>
+                  <strong>{form.location}</strong>
+                </div>
+                <div className="review-row">
+                  <span>Images</span>
+                  <strong>{form.images.length} photo{form.images.length !== 1 ? 's' : ''}</strong>
+                </div>
               </div>
               <div className="review-card">
                 <h4>Auction Details</h4>
-                <div className="review-row"><span>Starting Price</span><strong>₹{parseFloat(form.startingPrice || 0).toLocaleString()}/{form.unit}</strong></div>
-                <div className="review-row"><span>Min. Bid Increment</span><strong>₹{form.minBidIncrement}</strong></div>
-                <div className="review-row"><span>Start Time</span><strong>{form.auctionStartDate ? new Date(form.auctionStartDate).toLocaleString() : '—'}</strong></div>
-                <div className="review-row"><span>End Time</span><strong>{form.auctionEndDate ? new Date(form.auctionEndDate).toLocaleString() : '—'}</strong></div>
-                <div className="review-row confidential-row"><span>Min. Acceptable Price</span><strong>🔒 Confidential</strong></div>
+                <div className="review-row">
+                  <span>Starting Price</span>
+                  <strong>
+                    ₹{parseFloat(form.startingPrice || 0).toLocaleString()}/{form.unit}
+                  </strong>
+                </div>
+                <div className="review-row">
+                  <span>Min. Bid Increment</span>
+                  <strong>₹{form.minBidIncrement}</strong>
+                </div>
+                <div className="review-row">
+                  <span>Start Time</span>
+                  <strong>{form.auctionStartDate ? new Date(form.auctionStartDate).toLocaleString() : '—'}</strong>
+                </div>
+                <div className="review-row">
+                  <span>End Time</span>
+                  <strong>{form.auctionEndDate ? new Date(form.auctionEndDate).toLocaleString() : '—'}</strong>
+                </div>
+                <div className="review-row confidential-row">
+                  <span>Min. Acceptable Price</span>
+                  <strong>🔒 Confidential</strong>
+                </div>
               </div>
             </div>
+
             {previewUrls.length > 0 && (
               <div className="review-images">
-                <h4>Material Images</h4>
+                <h4>Material Images ({previewUrls.length})</h4>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                   {previewUrls.map((url, i) => (
-                    <img key={i} src={url} style={{ width: 80, height: 64, objectFit: 'cover', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-light)' }} alt="" />
+                    <img
+                      key={i}
+                      src={url}
+                      style={{
+                        width: 80,
+                        height: 64,
+                        objectFit: 'cover',
+                        borderRadius: 'var(--radius-md)',
+                        border: '1px solid var(--border-light)',
+                      }}
+                      alt=""
+                    />
                   ))}
                 </div>
               </div>
             )}
+
             <div className="terms-check">
               <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, cursor: 'pointer' }}>
-                <input type="checkbox" checked={form.agreedToTerms} onChange={set('agreedToTerms')} style={{ marginTop: 4, flexShrink: 0 }} />
+                <input
+                  type="checkbox"
+                  checked={form.agreedToTerms}
+                  onChange={set('agreedToTerms')}
+                  style={{ marginTop: 4, flexShrink: 0 }}
+                />
                 <span style={{ fontSize: '0.875rem' }}>
-                  I agree to ScrapBazaar's auction terms and confirm that all material details provided are accurate. I understand that once bidding begins, auction-critical details cannot be changed without cancelling the auction.
+                  I agree to ScrapBid's auction terms and confirm that all material details provided are accurate. I understand that once bidding begins, auction-critical details cannot be changed without cancelling the auction.
                 </span>
               </label>
             </div>
@@ -292,7 +833,7 @@ export default function SellerAddMaterial({ setTitle }) {
         {/* Navigation */}
         <div className="wizard-nav">
           {step > 0 && (
-            <button className="btn btn-ghost" onClick={() => setStep(s => s - 1)}>
+            <button className="btn btn-ghost" onClick={() => setStep((s) => s - 1)}>
               ← Previous Step
             </button>
           )}
@@ -303,7 +844,13 @@ export default function SellerAddMaterial({ setTitle }) {
               </button>
             ) : (
               <button className="btn btn-primary" onClick={handleSubmit} disabled={loading}>
-                {loading ? <><div className="spinner" /> Publishing...</> : '🚀 Publish Listing'}
+                {loading ? (
+                  <>
+                    <div className="spinner" /> Publishing...
+                  </>
+                ) : (
+                  '🚀 Publish Listing'
+                )}
               </button>
             )}
           </div>

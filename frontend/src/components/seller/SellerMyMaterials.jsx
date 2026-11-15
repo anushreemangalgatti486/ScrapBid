@@ -4,6 +4,7 @@ import { LayoutGrid, List, Plus, Package, Clock, Pencil, Trash2, Eye, X, Save, L
 import { materialsAPI } from '../../services/api'
 import { formatDistanceToNow } from 'date-fns'
 import toast from 'react-hot-toast'
+import { getImageUrl } from '../../utils/imageUrl'
 import './SellerComponents.css'
 import '../buyer/BuyerComponents.css'
 
@@ -167,6 +168,28 @@ function EditModal({ material, onClose, onSaved }) {
   )
 }
 
+function MaterialCardImage({ src, alt }) {
+  const [hasError, setHasError] = useState(false)
+  const resolved = !hasError && src ? getImageUrl(src) : null
+
+  if (!resolved) {
+    return (
+      <div className="smc-img-placeholder">
+        <Package size={28} />
+      </div>
+    )
+  }
+
+  return (
+    <img
+      src={resolved}
+      alt={alt || 'Scrap Material'}
+      loading="lazy"
+      onError={() => setHasError(true)}
+    />
+  )
+}
+
 export default function SellerMyMaterials({ setTitle, sold = false }) {
   useEffect(() => setTitle(sold ? 'Sold Materials' : 'My Materials'), [sold])
   const [view,         setView]         = useState('grid')
@@ -273,7 +296,7 @@ export default function SellerMyMaterials({ setTitle, sold = false }) {
           {materials.map(m => (
             <div key={m._id} className="seller-mat-card">
               <div className="smc-img">
-                {m.images?.[0] ? <img src={m.images[0]} alt={m.name}/> : <div className="smc-img-placeholder"><Package size={28}/></div>}
+                <MaterialCardImage src={m.images?.[0]} alt={m.name} />
               </div>
               <div className="smc-body">
                 <div className="smc-header">

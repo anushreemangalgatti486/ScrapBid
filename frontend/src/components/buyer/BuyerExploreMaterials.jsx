@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { Search, SlidersHorizontal, Clock, Package, X, Gavel } from 'lucide-react'
 import { materialsAPI } from '../../services/api'
 import { formatDistanceToNow } from 'date-fns'
+import { getImageUrl } from '../../utils/imageUrl'
 import './BuyerComponents.css'
 
 const CATEGORIES = ['All', 'Iron & Steel', 'Copper', 'Aluminium', 'Paper', 'Plastic', 'Wood', 'E-Waste', 'Industrial']
@@ -14,19 +15,59 @@ const SORT_OPTIONS = [
 ]
 
 function MaterialCard({ m }) {
-  const timeLeft = m.auction?.endTime ? formatDistanceToNow(new Date(m.auction.endTime), { addSuffix: false }) : null
-  const isActive = m.auction?.status === 'active'
+  const [imgError, setImgError] = useState(false)
+  const isClosed = m.auction?.status === 'closed' || (m.auction?.endTime && new Date(m.auction.endTime).getTime() <= Date.now() && m.auction?.status !== 'scheduled')
+  const isActive = m.auction?.status === 'active' && !isClosed
+  const isUpcoming = !isActive && !isClosed
+
+  // Format countdown or closed status accurately
+  let countdownText = null
+  if (isClosed) {
+    countdownText = 'Auction Closed'
+  } else if (isActive && m.auction?.endTime) {
+    const endMs = new Date(m.auction.endTime).getTime()
+    if (endMs > Date.now()) {
+      countdownText = `${formatDistanceToNow(new Date(m.auction.endTime), { addSuffix: false })} left`
+    } else {
+      countdownText = 'Auction Ended'
+    }
+  } else if (isUpcoming && m.auction?.startTime) {
+    const startMs = new Date(m.auction.startTime).getTime()
+    if (startMs > Date.now()) {
+      countdownText = `Starts in ${formatDistanceToNow(new Date(m.auction.startTime), { addSuffix: false })}`
+    } else {
+      countdownText = 'Starting soon'
+    }
+  }
+
+  const resolvedImg = !imgError && m.images?.[0] ? getImageUrl(m.images[0]) : null
 
   return (
     <Link to={`/materials/${m._id}`} className="material-card">
       <div className="mat-img-wrap">
-        {m.images?.[0] ? (
-          <img src={m.images[0]} alt={m.name} className="mat-img" />
+        {resolvedImg ? (
+          <img
+            src={resolvedImg}
+            alt={m.name}
+            className="mat-img"
+            loading="lazy"
+            onError={() => setImgError(true)}
+          />
         ) : (
           <div className="mat-img-placeholder"><Package size={32} /></div>
         )}
         <div className="mat-status-badge">
-          {isActive ? <span className="badge badge-green">● Live</span> : <span className="badge badge-gray">Upcoming</span>}
+          {isActive ? (
+            <span className="badge badge-green">● Live</span>
+          ) : isClosed ? (
+            <span className="badge badge-gray" style={{ background: '#f3f4f6', color: '#4b5563', border: '1px solid #d1d5db', fontWeight: 600 }}>
+              Closed
+            </span>
+          ) : (
+            <span className="badge badge-amber" style={{ background: '#fef3c7', color: '#92400e', border: '1px solid #fcd34d', fontWeight: 600 }}>
+              Upcoming
+            </span>
+          )}
         </div>
       </div>
       <div className="mat-body">
@@ -46,9 +87,9 @@ function MaterialCard({ m }) {
             <span className="mat-price highlight">₹{m.currentHighestBid ? m.currentHighestBid.toLocaleString() : '—'}</span>
           </div>
         </div>
-        {timeLeft && (
-          <div className="mat-countdown">
-            <Clock size={13} /> {timeLeft} left
+        {countdownText && (
+          <div className="mat-countdown" style={isClosed ? { color: '#6b7280' } : {}}>
+            <Clock size={13} /> {countdownText}
           </div>
         )}
         <div className="mat-seller">
@@ -56,7 +97,7 @@ function MaterialCard({ m }) {
         </div>
         <div style={{ marginTop: 12 }}>
           <span className={`btn btn-sm ${isActive ? 'btn-primary' : 'btn-secondary'}`} style={{ width: '100%', justifyContent: 'center' }}>
-            <Gavel size={14} /> {isActive ? 'Place Bid' : 'View Auction'}
+            <Gavel size={14} /> {isActive ? 'Place Bid' : isClosed ? 'View Details' : 'View Auction'}
           </span>
         </div>
       </div>

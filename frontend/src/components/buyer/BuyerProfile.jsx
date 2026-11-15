@@ -36,7 +36,8 @@ export default function BuyerProfile({ setTitle }) {
   const VerifBadge = () => {
     if (user?.verificationStatus === 'approved') return <span className="badge badge-green"><CheckCircle2 size={13} /> Verified</span>
     if (user?.verificationStatus === 'rejected') return <span className="badge badge-red"><XCircle size={13} /> Rejected</span>
-    return <span className="badge badge-amber"><Clock size={13} /> Pending Verification</span>
+    if (user?.verificationStatus === 'pending')  return <span className="badge badge-amber"><Clock size={13} /> Pending Verification</span>
+    return <span className="badge badge-gray"><Clock size={13} /> Not Submitted</span>
   }
 
   if (loading) return <div className="skeleton" style={{ height: 400, borderRadius: 'var(--radius-lg)' }} />

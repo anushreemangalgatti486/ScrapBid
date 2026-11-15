@@ -54,7 +54,7 @@ exports.sendEmail = async ({ to, subject, html, text }) => {
   }
 
   await transporter.sendMail({
-    from: process.env.EMAIL_FROM || `ScrapBazaar <noreply@scrapbazaar.in>`,
+    from: process.env.EMAIL_FROM || `ScrapBid <noreply@scrapbid.in>`,
     to,
     subject,
     html,
@@ -68,17 +68,17 @@ exports.sendEmail = async ({ to, subject, html, text }) => {
 exports.sendPasswordResetEmail = async (email, resetUrl, name) => {
   await exports.sendEmail({
     to: email,
-    subject: 'Reset your ScrapBazaar password',
+    subject: 'Reset your ScrapBid password',
     html: `
       <div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:32px">
         <div style="background:#1B6B3A;padding:16px 24px;border-radius:8px 8px 0 0">
-          <h1 style="color:#fff;margin:0;font-size:1.25rem">ScrapBazaar</h1>
+          <h1 style="color:#fff;margin:0;font-size:1.25rem">ScrapBid</h1>
         </div>
         <div style="background:#ffffff;padding:32px;border:1px solid #e2e8f0;border-top:none;border-radius:0 0 8px 8px">
           <h2 style="margin-top:0;color:#0f172a">Password Reset Request</h2>
           <p style="color:#475569">Hi ${name || 'there'},</p>
           <p style="color:#475569">
-            We received a request to reset the password for your ScrapBazaar account.
+            We received a request to reset the password for your ScrapBid account.
             Click the button below to set a new password. This link expires in <strong>1 hour</strong>.
           </p>
           <div style="text-align:center;margin:32px 0">
@@ -98,7 +98,7 @@ exports.sendPasswordResetEmail = async (email, resetUrl, name) => {
         </div>
       </div>
     `,
-    text: `Reset your ScrapBazaar password\n\nHi ${name || 'there'},\n\nClick this link to reset your password (expires in 1 hour):\n${resetUrl}\n\nIf you didn't request this, ignore this email.`,
+    text: `Reset your ScrapBid password\n\nHi ${name || 'there'},\n\nClick this link to reset your password (expires in 1 hour):\n${resetUrl}\n\nIf you didn't request this, ignore this email.`,
   })
 }
 
@@ -108,17 +108,17 @@ exports.sendPasswordResetEmail = async (email, resetUrl, name) => {
 exports.sendVerificationApprovedEmail = async (email, name, role) => {
   await exports.sendEmail({
     to: email,
-    subject: 'Your ScrapBazaar business is verified ✅',
+    subject: 'Your ScrapBid business is verified ✅',
     html: `
       <div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:32px">
         <div style="background:#1B6B3A;padding:16px 24px;border-radius:8px 8px 0 0">
-          <h1 style="color:#fff;margin:0;font-size:1.25rem">ScrapBazaar</h1>
+          <h1 style="color:#fff;margin:0;font-size:1.25rem">ScrapBid</h1>
         </div>
         <div style="background:#ffffff;padding:32px;border:1px solid #e2e8f0;border-top:none;border-radius:0 0 8px 8px">
           <h2 style="color:#1B6B3A;margin-top:0">🎉 Business Verified!</h2>
           <p style="color:#475569">Hi ${name},</p>
           <p style="color:#475569">
-            Congratulations! Your business has been verified and approved on ScrapBazaar.
+            Congratulations! Your business has been verified and approved on ScrapBid.
             You can now access all marketplace features as a <strong>${role}</strong>.
           </p>
           <div style="text-align:center;margin:32px 0">
@@ -130,6 +130,6 @@ exports.sendVerificationApprovedEmail = async (email, name, role) => {
         </div>
       </div>
     `,
-    text: `Hi ${name},\n\nYour business has been verified on ScrapBazaar. You can now access all features as a ${role}.\n\nLogin at: ${process.env.FRONTEND_URL || 'http://localhost:5174'}/auth/login`,
+    text: `Hi ${name},\n\nYour business has been verified on ScrapBid. You can now access all features as a ${role}.\n\nLogin at: ${process.env.FRONTEND_URL || 'http://localhost:5174'}/auth/login`,
   })
 }

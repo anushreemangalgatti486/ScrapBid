@@ -1,8 +1,8 @@
 @echo off
-title ScrapBazaar Frontend
+title ScrapBid Frontend
 echo.
 echo  ==========================================
-echo   ScrapBazaar Frontend Starting...
+echo   ScrapBid Frontend Starting...
 echo  ==========================================
 echo.
 cd /d "%~dp0frontend"

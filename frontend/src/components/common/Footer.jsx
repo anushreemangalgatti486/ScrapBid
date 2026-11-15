@@ -12,7 +12,7 @@ export default function Footer() {
           <div className="footer-brand">
             <Link to="/" className="footer-logo">
               <div className="logo-mark">SB</div>
-              <span className="logo-name">ScrapBazaar</span>
+              <span className="logo-name">ScrapBid</span>
             </Link>
             <p className="footer-tagline">
               India's verified B2B industrial scrap marketplace. Connecting businesses for
@@ -57,7 +57,7 @@ export default function Footer() {
             <ul className="footer-contact">
               <li>
                 <Mail size={14} />
-                <a href="mailto:hello@scrapbazaar.in">hello@scrapbazaar.in</a>
+                <a href="mailto:hello@scrapbid.in">hello@scrapbid.in</a>
               </li>
               <li>
                 <Phone size={14} />
@@ -72,7 +72,7 @@ export default function Footer() {
         </div>
 
         <div className="footer-bottom">
-          <p>© {new Date().getFullYear()} ScrapBazaar. All rights reserved.</p>
+          <p>© {new Date().getFullYear()} ScrapBid. All rights reserved.</p>
           <div className="footer-legal">
             <a href="#">Privacy Policy</a>
             <a href="#">Terms of Service</a>

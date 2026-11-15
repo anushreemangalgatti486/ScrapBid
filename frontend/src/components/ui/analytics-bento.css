@@ -1,0 +1,434 @@
+/* ==========================================================================
+   Analytics Bento Styles
+   Self-contained styles supporting both standard CSS and Tailwind environments
+   ========================================================================== */
+
+.ab-root {
+  --ab-radar: #12b863;
+  --ab-rev-a: #12b863;
+  --ab-rev-b: #12b863;
+  width: 100%;
+  color: var(--foreground, #0F172A);
+  box-sizing: border-box;
+}
+
+[data-theme="dark"] .ab-root,
+.dark .ab-root {
+  --ab-radar: #3BF08C;
+  --ab-rev-a: #22D3EE;
+  --ab-rev-b: #3BF08C;
+}
+
+.ab-root *,
+.ab-root *::before,
+.ab-root *::after {
+  box-sizing: border-box;
+}
+
+/* 12-Column Responsive Grid */
+.ab-root .grid {
+  display: grid;
+}
+
+.ab-root .grid-cols-12 {
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+}
+
+.ab-root .gap-4 {
+  gap: 16px;
+}
+
+.ab-root .col-span-12 {
+  grid-column: span 12 / span 12;
+}
+
+@media (min-width: 1024px) {
+  .ab-root .lg\:col-span-5 {
+    grid-column: span 5 / span 5;
+  }
+  .ab-root .lg\:col-span-7 {
+    grid-column: span 7 / span 7;
+  }
+}
+
+/* Bento Card Surface */
+.ab-root section,
+.ab-root .bg-card {
+  background-color: var(--bg-card, var(--card, #ffffff));
+  color: var(--text-primary, var(--card-foreground, #0F172A));
+  border: 1px solid var(--border-light, var(--border, #E2E8F0));
+  border-radius: 28px;
+  padding: 20px;
+  position: relative;
+  overflow: hidden;
+  min-width: 0;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+}
+
+@media (min-width: 640px) {
+  .ab-root section,
+  .ab-root .bg-card {
+    padding: 24px;
+  }
+}
+
+/* Flexbox Layouts */
+.ab-root .flex {
+  display: flex;
+}
+
+.ab-root .flex-col {
+  flex-direction: column;
+}
+
+.ab-root .flex-row {
+  flex-direction: row;
+}
+
+@media (min-width: 640px) {
+  .ab-root .sm\:flex-row {
+    flex-direction: row;
+  }
+}
+
+.ab-root .flex-1 {
+  flex: 1 1 0%;
+}
+
+.ab-root .shrink-0 {
+  flex-shrink: 0;
+}
+
+.ab-root .items-center {
+  align-items: center;
+}
+
+.ab-root .items-start {
+  align-items: flex-start;
+}
+
+.ab-root .items-end {
+  align-items: flex-end;
+}
+
+.ab-root .justify-between {
+  justify-content: space-between;
+}
+
+.ab-root .justify-end {
+  justify-content: flex-end;
+}
+
+.ab-root .gap-1\.5 {
+  gap: 6px;
+}
+
+.ab-root .gap-3 {
+  gap: 12px;
+}
+
+.ab-root .gap-3\.5 {
+  gap: 14px;
+}
+
+.ab-root .gap-5 {
+  gap: 20px;
+}
+
+.ab-root .gap-x-3\.5 {
+  column-gap: 14px;
+}
+
+.ab-root .gap-y-1\.5 {
+  row-gap: 6px;
+}
+
+.ab-root .flex-wrap {
+  flex-wrap: wrap;
+}
+
+/* Delta & Trend Indicator */
+.ab-root .inline-flex {
+  display: inline-flex;
+}
+
+.ab-root .text-emerald-600 {
+  color: #059669;
+}
+
+[data-theme="dark"] .ab-root .dark\:text-emerald-400,
+.dark .ab-root .dark\:text-emerald-400 {
+  color: #34d399;
+}
+
+/* SVGs & Icons sizing: CRUCIAL fix to avoid giant arrows */
+.ab-root svg.size-\[11px\],
+.ab-root .size-\[11px\] {
+  width: 11px !important;
+  height: 11px !important;
+  min-width: 11px;
+  min-height: 11px;
+  max-width: 11px;
+  max-height: 11px;
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.ab-root svg.size-3\.5,
+.ab-root .size-3\.5 {
+  width: 14px !important;
+  height: 14px !important;
+  min-width: 14px;
+  min-height: 14px;
+  max-width: 14px;
+  max-height: 14px;
+  display: inline-block;
+}
+
+.ab-root .size-2 {
+  width: 8px;
+  height: 8px;
+}
+
+.ab-root .size-1\.5 {
+  width: 6px;
+  height: 6px;
+}
+
+/* Chart Canvas Containers */
+.ab-root .min-h-\[130px\] {
+  min-height: 130px;
+}
+
+.ab-root .min-h-\[140px\] {
+  min-height: 140px;
+}
+
+.ab-root .h-\[300px\] {
+  height: 300px;
+}
+
+@media (min-width: 640px) {
+  .ab-root .sm\:h-\[340px\] {
+    height: 340px;
+  }
+}
+
+.ab-root .overflow-hidden {
+  overflow: hidden;
+}
+
+.ab-root .relative {
+  position: relative;
+}
+
+.ab-root .absolute {
+  position: absolute;
+}
+
+.ab-root .block {
+  display: block;
+}
+
+.ab-root .mx-auto {
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.ab-root .w-full {
+  width: 100%;
+}
+
+.ab-root .max-w-\[420px\] {
+  max-width: 420px;
+}
+
+.ab-root .rounded-\[18px\] {
+  border-radius: 18px;
+}
+
+.ab-root .rounded-\[14px\] {
+  border-radius: 14px;
+}
+
+.ab-root .rounded-\[10px\] {
+  border-radius: 10px;
+}
+
+.ab-root .rounded-\[8px\] {
+  border-radius: 8px;
+}
+
+.ab-root .rounded-full {
+  border-radius: 9999px;
+}
+
+.ab-root .rounded-\[2px\] {
+  border-radius: 2px;
+}
+
+.ab-root .rounded-sm {
+  border-radius: 2px;
+}
+
+.ab-root .rounded-md {
+  border-radius: 6px;
+}
+
+.ab-root .border {
+  border-width: 1px;
+  border-style: solid;
+}
+
+.ab-root .border-border {
+  border-color: var(--border-light, var(--border, #E2E8F0));
+}
+
+.ab-root .border-t {
+  border-top: 1px solid var(--border-light, var(--border, #E2E8F0));
+}
+
+.ab-root .bg-muted\/40 {
+  background-color: rgba(241, 245, 249, 0.4);
+}
+
+[data-theme="dark"] .ab-root .bg-muted\/40,
+.dark .ab-root .bg-muted\/40 {
+  background-color: rgba(30, 41, 59, 0.4);
+}
+
+.ab-root .bg-muted {
+  background-color: var(--bg-tertiary, var(--muted, #F1F5F9));
+}
+
+.ab-root .bg-background {
+  background-color: var(--bg-primary, var(--background, #ffffff));
+}
+
+.ab-root .text-muted-foreground {
+  color: var(--text-muted, var(--muted-foreground, #64748B));
+}
+
+.ab-root .text-foreground {
+  color: var(--text-primary, var(--foreground, #0F172A));
+}
+
+.ab-root .text-white {
+  color: #ffffff;
+}
+
+.ab-root .text-neutral-950 {
+  color: #0a0a0a;
+}
+
+.ab-root .stroke-border {
+  stroke: var(--border-light, var(--border, #E2E8F0));
+}
+
+.ab-root .stroke-card {
+  stroke: var(--bg-card, var(--card, #ffffff));
+}
+
+.ab-root .fill-card {
+  fill: var(--bg-card, var(--card, #ffffff));
+}
+
+.ab-root .fill-muted-foreground {
+  fill: var(--text-muted, var(--muted-foreground, #64748B));
+}
+
+.ab-root .stroke-muted-foreground\/50 {
+  stroke: rgba(100, 116, 139, 0.5);
+}
+
+.ab-root .stroke-muted-foreground\/60 {
+  stroke: rgba(100, 116, 139, 0.6);
+}
+
+.ab-root .stroke-muted-foreground {
+  stroke: var(--text-muted, #64748B);
+}
+
+/* Segmented Control */
+.ab-root [role="tablist"] {
+  display: inline-grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  height: 30px;
+  border-radius: 10px;
+  background-color: var(--bg-tertiary, var(--muted, #F1F5F9));
+  padding: 2px;
+  position: relative;
+}
+
+.ab-root [role="tablist"] button {
+  position: relative;
+  z-index: 10;
+  border-radius: 8px;
+  padding: 0 12px;
+  font-size: 12px;
+  font-weight: 500;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+/* Category Grid & Buttons */
+.ab-root .grid-cols-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.ab-root .grid-cols-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.ab-root button[aria-pressed] {
+  border: none;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  border-radius: 14px;
+  padding: 10px;
+  transition: background-color 0.2s;
+}
+
+.ab-root button[aria-pressed]:hover {
+  background-color: var(--bg-secondary, rgba(0,0,0,0.03));
+}
+
+/* Animation utilities */
+.ab-root .opacity-0 {
+  opacity: 0;
+}
+
+.ab-root .opacity-100 {
+  opacity: 1;
+}
+
+.ab-root .translate-y-0 {
+  transform: translateY(0);
+}
+
+.ab-root .translate-y-3\.5 {
+  transform: translateY(14px);
+}
+
+.ab-root .delay-75 {
+  transition-delay: 75ms;
+}
+
+.ab-root .delay-150 {
+  transition-delay: 150ms;
+}
+
+.ab-root .delay-200 {
+  transition-delay: 200ms;
+}
+
+/* Table */
+.ab-root table {
+  width: 100%;
+  border-collapse: collapse;
+}

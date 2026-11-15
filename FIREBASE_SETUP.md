@@ -9,7 +9,7 @@ This project is now equipped with **Google Cloud Firestore** for instant real-ti
 ### Step 1: Create a Free Firebase Project
 1. Go to the [Firebase Console](https://console.firebase.google.com/).
 2. Click **"Add project"** (or **"Create a project"**).
-3. Name your project (e.g., `scrapbazaar-realtime`).
+3. Name your project (e.g., `scrapbid-realtime`).
 4. (Optional) Disable or enable Google Analytics, then click **Create project**.
 
 ### Step 2: Create a Cloud Firestore Database
@@ -21,7 +21,7 @@ This project is now equipped with **Google Cloud Firestore** for instant real-ti
 ### Step 3: Register a Web App & Copy Frontend Keys
 1. In Project Settings (gear icon in top left) -> **General** tab, scroll down to **Your apps**.
 2. Click the **Web** icon (`</>`).
-3. App nickname: `scrapbazaar-web`, click **Register app**.
+3. App nickname: `scrapbid-web`, click **Register app**.
 4. You will see a `firebaseConfig` object with:
    - `apiKey`
    - `authDomain`

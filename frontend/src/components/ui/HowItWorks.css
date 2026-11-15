@@ -1,0 +1,858 @@
+/* ==========================================================================
+   HowItWorks.css — ScrapBid Interactive Dual-Lane Workflow Pipeline
+   ========================================================================== */
+
+.hiw-section {
+  position: relative;
+  width: 100%;
+  padding: 80px 0 90px;
+  background: var(--bg-primary, #f8fafc);
+  overflow: hidden;
+}
+
+.hiw-container {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 0 24px;
+  position: relative;
+  z-index: 2;
+}
+
+/* ─── Header ─── */
+.hiw-header {
+  text-align: center;
+  max-width: 780px;
+  margin: 0 auto 52px;
+}
+
+.hiw-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin-bottom: 16px;
+}
+
+.hiw-tag-line {
+  display: inline-block;
+  width: 32px;
+  height: 2px;
+  background: #10b981;
+  border-radius: 2px;
+}
+
+.hiw-tag-text {
+  font-size: 0.85rem;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  color: #059669;
+  text-transform: uppercase;
+}
+
+[data-theme="dark"] .hiw-tag-text {
+  color: #34d399;
+}
+
+.hiw-subtitle {
+  font-size: 1.08rem;
+  line-height: 1.65;
+  color: var(--text-secondary, #475569);
+  font-weight: 500;
+  margin: 0 auto;
+}
+
+[data-theme="dark"] .hiw-subtitle {
+  color: #94a3b8;
+}
+
+/* ─── Diagram Viewport & Grid Canvas ─── */
+.hiw-diagram-scroll {
+  width: 100%;
+  overflow-x: auto;
+  padding-bottom: 16px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(16, 185, 129, 0.3) transparent;
+}
+
+.hiw-diagram-scroll::-webkit-scrollbar {
+  height: 6px;
+}
+
+.hiw-diagram-scroll::-webkit-scrollbar-thumb {
+  background: rgba(16, 185, 129, 0.3);
+  border-radius: 9999px;
+}
+
+.hiw-diagram-canvas {
+  min-width: 1100px;
+  position: relative;
+  padding: 24px 12px;
+  border-radius: 24px;
+}
+
+/* Subtle Perspective Grid in Background */
+.hiw-grid-bg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    radial-gradient(circle at 50% 50%, rgba(16, 185, 129, 0.08) 0%, transparent 70%),
+    linear-gradient(to right, rgba(16, 185, 129, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(16, 185, 129, 0.06) 1px, transparent 1px);
+  background-size: 100% 100%, 36px 36px, 36px 36px;
+  opacity: 0.75;
+  border-radius: 24px;
+}
+
+[data-theme="dark"] .hiw-grid-bg {
+  opacity: 0.35;
+  background-image:
+    radial-gradient(circle at 50% 50%, rgba(16, 185, 129, 0.12) 0%, transparent 70%),
+    linear-gradient(to right, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+}
+
+/* ─── 6-Column Grid Layout ─── */
+.hiw-grid-layout {
+  display: grid;
+  grid-template-columns: 170px repeat(5, 1fr);
+  grid-template-rows: auto auto auto;
+  gap: 14px 16px;
+  position: relative;
+  z-index: 2;
+  align-items: center;
+}
+
+/* ─── Horizontal Continuous Flow Tracks Behind Cards ─── */
+.hiw-track-wrapper {
+  position: absolute;
+  left: 175px;
+  right: 20px;
+  height: 4px;
+  z-index: 1;
+}
+
+.hiw-track-top {
+  top: 82px;
+}
+
+.hiw-track-bottom {
+  bottom: 82px;
+}
+
+.hiw-track-line {
+  position: absolute;
+  inset: 0;
+  background: #e2e8f0;
+  border-radius: 4px;
+}
+
+[data-theme="dark"] .hiw-track-line {
+  background: #334155;
+}
+
+.hiw-track-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: 4px;
+  transition: width 0.22s ease-out;
+}
+
+.hiw-track-fill.seller-fill {
+  background: linear-gradient(90deg, #10b981 0%, #34d399 100%);
+  box-shadow: 0 0 10px rgba(16, 185, 129, 0.6);
+}
+
+.hiw-track-fill.buyer-fill {
+  background: linear-gradient(90deg, #2563eb 0%, #60a5fa 100%);
+  box-shadow: 0 0 10px rgba(37, 99, 235, 0.6);
+}
+
+/* ─── Lead Role Cards ─── */
+.hiw-lead-card {
+  height: 100%;
+  min-height: 165px;
+  border-radius: 20px;
+  padding: 24px 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  position: relative;
+  z-index: 3;
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.hiw-lead-card:hover {
+  transform: translateY(-2px);
+}
+
+.hiw-lead-seller {
+  grid-column: 1 / 2;
+  grid-row: 1;
+  background: linear-gradient(145deg, #059669 0%, #047857 55%, #064e3b 100%);
+  box-shadow: 0 10px 25px -4px rgba(5, 150, 105, 0.45), inset 0 1px 1px rgba(255, 255, 255, 0.25);
+  border: 1px solid rgba(52, 211, 153, 0.4);
+}
+
+.hiw-lead-buyer {
+  grid-column: 1 / 2;
+  grid-row: 3;
+  background: linear-gradient(145deg, #1d4ed8 0%, #1e3a8a 55%, #0f172a 100%);
+  box-shadow: 0 10px 25px -4px rgba(30, 58, 138, 0.45), inset 0 1px 1px rgba(255, 255, 255, 0.25);
+  border: 1px solid rgba(96, 165, 250, 0.4);
+}
+
+.hiw-lead-icon-wrap {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  margin-bottom: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+}
+
+.hiw-lead-title {
+  font-size: 1.05rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: #ffffff;
+  margin: 0 0 5px 0;
+  text-transform: uppercase;
+}
+
+.hiw-lead-subtitle {
+  font-size: 0.78rem;
+  color: rgba(255, 255, 255, 0.85);
+  line-height: 1.35;
+  margin: 0;
+  font-weight: 500;
+}
+
+/* ─── Step Cards ─── */
+.hiw-step-card {
+  background: var(--bg-card, #ffffff);
+  border: 1.5px solid var(--border-light, #e2e8f0);
+  border-radius: 18px;
+  padding: 22px 14px 16px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  min-height: 165px;
+  position: relative;
+  z-index: 3;
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04);
+}
+
+[data-theme="dark"] .hiw-step-card {
+  background: #1e293b;
+  border-color: #334155;
+}
+
+.hiw-step-card:hover {
+  transform: translateY(-4px);
+}
+
+/* ─── Lit Green State (Sellers) ─── */
+.hiw-step-seller.lit-green {
+  border-color: #10b981;
+  box-shadow: 0 10px 24px -4px rgba(16, 185, 129, 0.28), 0 0 0 2px rgba(16, 185, 129, 0.18);
+  transform: translateY(-2px);
+}
+
+.hiw-step-seller.lit-green .hiw-icon-wrap {
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  color: #ffffff;
+  box-shadow: 0 4px 14px rgba(16, 185, 129, 0.35);
+}
+
+.hiw-step-seller.is-current {
+  border-color: #059669;
+  box-shadow: 0 14px 30px -4px rgba(16, 185, 129, 0.45), 0 0 0 3px rgba(52, 211, 153, 0.35);
+  transform: translateY(-6px);
+  animation: hiwPopCard 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+/* ─── Lit Blue State (Buyers) ─── */
+.hiw-step-buyer.lit-blue {
+  border-color: #2563eb;
+  box-shadow: 0 10px 24px -4px rgba(37, 99, 235, 0.28), 0 0 0 2px rgba(37, 99, 235, 0.18);
+  transform: translateY(-2px);
+}
+
+.hiw-step-buyer.lit-blue .hiw-icon-wrap {
+  background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+  color: #ffffff;
+  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35);
+}
+
+.hiw-step-buyer.is-current {
+  border-color: #1d4ed8;
+  box-shadow: 0 14px 30px -4px rgba(37, 99, 235, 0.45), 0 0 0 3px rgba(96, 165, 250, 0.35);
+  transform: translateY(-6px);
+  animation: hiwPopCard 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+@keyframes hiwPopCard {
+  0% { transform: scale(0.96) translateY(0); }
+  60% { transform: scale(1.04) translateY(-8px); }
+  100% { transform: scale(1.02) translateY(-6px); }
+}
+
+/* Step Number Badge */
+.hiw-number-badge {
+  position: absolute;
+  top: -13px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+  border: 2px solid var(--bg-card, #ffffff);
+  z-index: 4;
+}
+
+[data-theme="dark"] .hiw-number-badge {
+  border-color: #1e293b;
+}
+
+.hiw-seller-num {
+  background: #059669;
+}
+
+.hiw-buyer-num {
+  background: #2563eb;
+}
+
+/* Step Icon Circle */
+.hiw-icon-wrap {
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 12px;
+  transition: all 0.2s ease;
+}
+
+.hiw-step-seller .hiw-icon-wrap {
+  background: #ecfdf5;
+  color: #059669;
+}
+
+[data-theme="dark"] .hiw-step-seller .hiw-icon-wrap {
+  background: rgba(16, 185, 129, 0.15);
+  color: #34d399;
+}
+
+.hiw-step-buyer .hiw-icon-wrap {
+  background: #eff6ff;
+  color: #2563eb;
+}
+
+[data-theme="dark"] .hiw-step-buyer .hiw-icon-wrap {
+  background: rgba(37, 99, 235, 0.15);
+  color: #60a5fa;
+}
+
+.hiw-step-title {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--text-primary, #0f172a);
+  margin: 0 0 5px 0;
+  line-height: 1.25;
+}
+
+[data-theme="dark"] .hiw-step-title {
+  color: #f8fafc;
+}
+
+.hiw-step-desc {
+  font-size: 0.74rem;
+  color: var(--text-muted, #64748b);
+  line-height: 1.4;
+  margin: 0;
+}
+
+[data-theme="dark"] .hiw-step-desc {
+  color: #94a3b8;
+}
+
+/* ─── Row 2: Central Bridge & Marketplace Hub (Column 4 = Step 03) ─── */
+.hiw-center-bridge {
+  grid-column: 4 / 5;
+  grid-row: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 14px 0;
+  position: relative;
+  z-index: 5;
+  min-height: 190px;
+}
+
+/* Continuous vertical track running down the center */
+.hiw-v-track {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 2px;
+  transform: translateX(-50%);
+  border-left: 2px dashed rgba(16, 185, 129, 0.4);
+  z-index: 1;
+}
+
+[data-theme="dark"] .hiw-v-track {
+  border-left-color: rgba(52, 211, 153, 0.3);
+}
+
+/* Flow Directional Badge Pills */
+.hiw-flow-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 14px;
+  border-radius: 9999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+  background: #ffffff;
+  margin: 6px 0;
+  position: relative;
+  z-index: 3;
+  transition: all 0.2s ease;
+}
+
+[data-theme="dark"] .hiw-flow-badge {
+  background: #1e293b;
+}
+
+.hiw-flow-seller {
+  border: 1px solid #a7f3d0;
+  color: #065f46;
+}
+
+[data-theme="dark"] .hiw-flow-seller {
+  border-color: rgba(52, 211, 153, 0.3);
+  color: #34d399;
+}
+
+.hiw-flow-buyer {
+  border: 1px solid #bfdbfe;
+  color: #1e40af;
+}
+
+[data-theme="dark"] .hiw-flow-buyer {
+  border-color: rgba(96, 165, 250, 0.3);
+  color: #60a5fa;
+}
+
+.hiw-flow-badge.pulse-badge {
+  transform: scale(1.08);
+  box-shadow: 0 4px 14px rgba(16, 185, 129, 0.3);
+}
+
+/* ─── 3D Central Marketplace Button Hub ─── */
+.hiw-market-hub {
+  position: relative;
+  margin: 8px 0;
+  cursor: pointer;
+  transition: transform 0.25s ease;
+  z-index: 4;
+}
+
+.hiw-market-hub:hover {
+  transform: scale(1.04);
+}
+
+.hiw-market-pill {
+  width: 220px;
+  padding: 12px 18px;
+  border-radius: 26px;
+  background: linear-gradient(145deg, #059669 0%, #064e3b 50%, #022c22 100%);
+  border: 2px solid #34d399;
+  box-shadow:
+    0 12px 28px -4px rgba(4, 120, 87, 0.55),
+    inset 0 2px 3px rgba(255, 255, 255, 0.35),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.4);
+  text-align: center;
+  position: relative;
+  z-index: 2;
+  transition: all 0.25s ease;
+}
+
+.hiw-market-hub.hub-active .hiw-market-pill {
+  box-shadow:
+    0 16px 36px -4px rgba(16, 185, 129, 0.8),
+    0 0 0 3px rgba(52, 211, 153, 0.5),
+    inset 0 2px 3px rgba(255, 255, 255, 0.4);
+  transform: scale(1.05);
+}
+
+.hiw-market-brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  color: #ffffff;
+  font-weight: 900;
+  font-size: 1.15rem;
+  letter-spacing: 0.06em;
+  line-height: 1.1;
+}
+
+.hiw-market-recycle {
+  color: #34d399;
+  animation: hiwSpin 12s linear infinite;
+}
+
+@keyframes hiwSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.hiw-market-sub {
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.22em;
+  color: #a7f3d0;
+  margin-top: 3px;
+  text-transform: uppercase;
+}
+
+/* Pulsing concentric radar rings around center hub */
+.hiw-radar-ring {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 9999px;
+  border: 1.5px dashed rgba(16, 185, 129, 0.35);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+.hiw-market-hub.hub-active .hiw-radar-ring.ring-1 {
+  width: 260px;
+  height: 95px;
+  opacity: 0.8;
+  animation: hiwPulse 1.2s ease-out infinite;
+}
+
+.hiw-market-hub.hub-active .hiw-radar-ring.ring-2 {
+  width: 300px;
+  height: 130px;
+  opacity: 0.5;
+  animation: hiwPulse 1.2s ease-out 0.4s infinite;
+}
+
+@keyframes hiwPulse {
+  0% { transform: translate(-50%, -50%) scale(0.92); opacity: 0.8; }
+  50% { transform: translate(-50%, -50%) scale(1.06); opacity: 0.35; }
+  100% { transform: translate(-50%, -50%) scale(1.15); opacity: 0; }
+}
+
+/* ─── Traveling Bubble Physics Animation (Between Seller 03 and Buyer 03) ─── */
+.hiw-bubble {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+  pointer-events: none;
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.hiw-bubble.bubble-down {
+  animation: hiwBubbleDown 500ms cubic-bezier(0.45, 0, 0.25, 1) forwards;
+}
+
+.hiw-bubble.bubble-up {
+  animation: hiwBubbleUp 500ms cubic-bezier(0.45, 0, 0.25, 1) forwards;
+}
+
+@keyframes hiwBubbleDown {
+  0% {
+    top: -14px;
+    opacity: 0;
+    transform: translateX(-50%) scale(0.5);
+  }
+  15% {
+    opacity: 1;
+    transform: translateX(-50%) scale(1.2);
+  }
+  50% {
+    top: 50%;
+    transform: translateX(-50%) scale(1.5);
+    filter: drop-shadow(0 0 16px #34d399);
+  }
+  85% {
+    opacity: 1;
+    transform: translateX(-50%) scale(1.2);
+  }
+  100% {
+    top: calc(100% + 14px);
+    opacity: 0;
+    transform: translateX(-50%) scale(0.5);
+  }
+}
+
+@keyframes hiwBubbleUp {
+  0% {
+    top: calc(100% + 14px);
+    opacity: 0;
+    transform: translateX(-50%) scale(0.5);
+  }
+  15% {
+    opacity: 1;
+    transform: translateX(-50%) scale(1.2);
+  }
+  50% {
+    top: 50%;
+    transform: translateX(-50%) scale(1.5);
+    filter: drop-shadow(0 0 16px #60a5fa);
+  }
+  85% {
+    opacity: 1;
+    transform: translateX(-50%) scale(1.2);
+  }
+  100% {
+    top: -14px;
+    opacity: 0;
+    transform: translateX(-50%) scale(0.5);
+  }
+}
+
+.hiw-bubble-core {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #ffffff;
+  position: relative;
+  z-index: 2;
+}
+
+.bubble-down .hiw-bubble-core {
+  box-shadow: 0 0 14px 4px #10b981, 0 0 28px 8px rgba(52, 211, 153, 0.9);
+  border: 2px solid #34d399;
+}
+
+.bubble-up .hiw-bubble-core {
+  box-shadow: 0 0 14px 4px #3b82f6, 0 0 28px 8px rgba(96, 165, 250, 0.9);
+  border: 2px solid #60a5fa;
+}
+
+.hiw-bubble-halo {
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  animation: hiwBubbleHalo 0.35s ease-out infinite;
+}
+
+.bubble-down .hiw-bubble-halo {
+  border: 2px solid rgba(52, 211, 153, 0.75);
+}
+
+.bubble-up .hiw-bubble-halo {
+  border: 2px solid rgba(96, 165, 250, 0.75);
+}
+
+@keyframes hiwBubbleHalo {
+  0% { transform: scale(0.8); opacity: 1; }
+  100% { transform: scale(1.6); opacity: 0; }
+}
+
+/* ─── Interactive Narrative & Controller Bar ─── */
+.hiw-controller-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  background: var(--bg-card, #ffffff);
+  border: 1px solid var(--border-light, #e2e8f0);
+  border-radius: 16px;
+  padding: 12px 20px;
+  margin-top: 32px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04);
+  flex-wrap: wrap;
+}
+
+[data-theme="dark"] .hiw-controller-bar {
+  background: #1e293b;
+  border-color: #334155;
+}
+
+.hiw-controller-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hiw-ctrl-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 8px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  background: var(--bg-secondary, #f1f5f9);
+  color: var(--text-secondary, #475569);
+  border: 1px solid var(--border-light, #e2e8f0);
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+[data-theme="dark"] .hiw-ctrl-btn {
+  background: #334155;
+  color: #cbd5e1;
+  border-color: #475569;
+}
+
+.hiw-ctrl-btn:hover {
+  background: #10b981;
+  color: #ffffff;
+  border-color: #10b981;
+}
+
+.hiw-controller-story {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.85rem;
+  flex: 1;
+  justify-content: center;
+}
+
+.hiw-story-tag {
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.hiw-story-tag.seller {
+  background: #ecfdf5;
+  color: #059669;
+  border: 1px solid #a7f3d0;
+}
+
+.hiw-story-tag.buyer {
+  background: #eff6ff;
+  color: #2563eb;
+  border: 1px solid #bfdbfe;
+}
+
+.hiw-story-tag.system {
+  background: #fef3c7;
+  color: #d97706;
+  border: 1px solid #fde68a;
+}
+
+.hiw-story-tag.both, .hiw-story-tag.success {
+  background: linear-gradient(135deg, #10b981, #059669);
+  color: #ffffff;
+}
+
+.hiw-story-title {
+  font-weight: 700;
+  color: var(--text-primary, #0f172a);
+}
+
+[data-theme="dark"] .hiw-story-title {
+  color: #f8fafc;
+}
+
+.hiw-story-desc {
+  color: var(--text-secondary, #64748b);
+}
+
+[data-theme="dark"] .hiw-story-desc {
+  color: #94a3b8;
+}
+
+.hiw-controller-dots {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.hiw-dot-btn {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #cbd5e1;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+  transition: all 0.25s ease;
+}
+
+[data-theme="dark"] .hiw-dot-btn {
+  background: #475569;
+}
+
+.hiw-dot-btn.passed {
+  background: #10b981;
+  opacity: 0.7;
+}
+
+.hiw-dot-btn.active {
+  background: #10b981;
+  transform: scale(1.4);
+  box-shadow: 0 0 8px rgba(16, 185, 129, 0.6);
+}
+
+/* ─── Bottom Tagline ─── */
+.hiw-bottom-tagline {
+  text-align: center;
+  margin-top: 40px;
+  padding-top: 24px;
+}
+
+.hiw-tagline-text {
+  font-size: 0.82rem;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  color: #059669;
+  text-transform: uppercase;
+}
+
+[data-theme="dark"] .hiw-tagline-text {
+  color: #34d399;
+}
+
+/* ─── Responsive Optimizations ─── */
+@media (max-width: 1024px) {
+  .hiw-diagram-canvas {
+    min-width: 980px;
+  }
+}

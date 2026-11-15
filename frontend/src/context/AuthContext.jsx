@@ -7,6 +7,7 @@ import api from '../services/api'
 import toast from 'react-hot-toast'
 import { db, isFirebaseConfigured, signInWithGooglePopup, firebaseSignOut } from '../services/firebase'
 import { doc, onSnapshot } from 'firebase/firestore'
+import { getStoredToken, setStoredToken, removeStoredToken } from '../utils/token'
 
 const AuthContext = createContext()
 
@@ -22,6 +23,8 @@ const NOTIF_ICONS = {
   verification:'✅',
   payment:     '💳',
   transaction: '📦',
+  dispute:     '⚠️',
+  weight:      '⚖️',
   general:     '🔔',
 }
 
@@ -33,13 +36,13 @@ export function AuthProvider({ children }) {
 
   /* ── restore session on mount ── */
   useEffect(() => {
-    const token = localStorage.getItem('sb_token')
+    const token = getStoredToken()
     if (token) {
       api.defaults.headers.common['Authorization'] = `Bearer ${token}`
       api.get('/auth/me')
         .then(res => setUser(res.data.user))
         .catch(() => {
-          localStorage.removeItem('sb_token')
+          removeStoredToken()
           delete api.defaults.headers.common['Authorization']
         })
         .finally(() => setLoading(false))
@@ -69,7 +72,7 @@ export function AuthProvider({ children }) {
 
     if (!user) return
 
-    const token = localStorage.getItem('sb_token')
+    const token = getStoredToken()
     const socket = io(SOCKET_URL, {
       transports: ['websocket', 'polling'],
       reconnectionAttempts: 5,
@@ -109,7 +112,7 @@ export function AuthProvider({ children }) {
   const login = useCallback(async (email, password, role) => {
     const res = await api.post('/auth/login', { email, password, role })
     const { token, user } = res.data
-    localStorage.setItem('sb_token', token)
+    setStoredToken(token)
     api.defaults.headers.common['Authorization'] = `Bearer ${token}`
     setUser(user)
     return user
@@ -119,7 +122,7 @@ export function AuthProvider({ children }) {
     const idToken = await signInWithGooglePopup()
     const res = await api.post('/auth/google', { idToken, role })
     const { token, user, isNewUser } = res.data
-    localStorage.setItem('sb_token', token)
+    setStoredToken(token)
     api.defaults.headers.common['Authorization'] = `Bearer ${token}`
     setUser(user)
     return { user, isNewUser }
@@ -128,14 +131,14 @@ export function AuthProvider({ children }) {
   const register = useCallback(async (data) => {
     const res = await api.post('/auth/register', data)
     const { token, user } = res.data
-    localStorage.setItem('sb_token', token)
+    setStoredToken(token)
     api.defaults.headers.common['Authorization'] = `Bearer ${token}`
     setUser(user)
     return user
   }, [])
 
   const logout = useCallback(() => {
-    localStorage.removeItem('sb_token')
+    removeStoredToken()
     delete api.defaults.headers.common['Authorization']
     firebaseSignOut()
     if (socketRef.current) {
@@ -174,11 +177,24 @@ export function AuthProvider({ children }) {
     setUser(prev => ({ ...prev, ...updates }))
   }, [])
 
+  const refreshUser = useCallback(async () => {
+    try {
+      const res = await api.get('/auth/me')
+      if (res.data?.user) {
+        setUser(res.data.user)
+        return res.data.user
+      }
+    } catch (e) {
+      console.warn('Failed to refresh user:', e.message)
+    }
+    return null
+  }, [])
+
   const clearUnread = useCallback(() => setUnreadCount(0), [])
 
   return (
     <AuthContext.Provider value={{
-      user, loading, login, loginWithGoogle, register, logout, updateUser,
+      user, loading, login, loginWithGoogle, register, logout, updateUser, refreshUser,
       unreadCount, clearUnread,
     }}>
       {children}

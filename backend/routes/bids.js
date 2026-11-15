@@ -1,11 +1,13 @@
-const express  = require('express')
-const router   = express.Router()
-const Bid      = require('../models/Bid')
-const Material = require('../models/Material')
+const express     = require('express')
+const router      = express.Router()
+const Bid         = require('../models/Bid')
+const Material    = require('../models/Material')
+const Transaction = require('../models/Transaction')
 const { protect, restrictTo, requireVerified } = require('../middleware/auth')
 const { createNotification } = require('../utils/notifications')
 const { emitBidUpdate } = require('../utils/socket')
 const { syncBidToFirestore } = require('../utils/firebase')
+const { healAndReconcileTransactions } = require('../utils/transactionReconciler')
 
 // POST /api/bids/:materialId — place a bid
 router.post('/:materialId', protect, restrictTo('buyer'), requireVerified, async (req, res) => {
@@ -147,9 +149,38 @@ router.get('/mine', protect, restrictTo('buyer'), async (req, res) => {
   try {
     const bids = await Bid.find({ bidder: req.user._id })
       .sort({ createdAt: -1 })
-      .populate('material', 'name category unit images auction')
+      .populate({
+        path: 'material',
+        select: 'name category materialType grade unit quantity location images startingPrice minBidIncrement currentHighestBid bidsCount auction seller',
+        populate: { path: 'seller', select: 'name businessName city isVerified' }
+      })
       .lean()
-    res.json({ bids })
+
+    // Attach active or completed reconciled transaction details for each material
+    const materialIds = bids.map(b => b.material?._id).filter(Boolean)
+    const txns = await Transaction.find({
+      buyer: req.user._id,
+      material: { $in: materialIds }
+    }).lean()
+    await healAndReconcileTransactions(txns)
+
+    const txnMap = new Map()
+    txns.forEach(t => {
+      const key = String(t.material)
+      if (!txnMap.has(key) || t.reconciled?.isCompleted) {
+        txnMap.set(key, t)
+      }
+    })
+
+    const bidsWithTxn = bids.map(b => {
+      const matId = b.material?._id ? String(b.material._id) : null
+      return {
+        ...b,
+        transaction: matId ? (txnMap.get(matId) || null) : null
+      }
+    })
+
+    res.json({ bids: bidsWithTxn })
   } catch (err) {
     res.status(500).json({ message: err.message })
   }

@@ -2,22 +2,21 @@ import React, { useState } from 'react'
 import { NavLink, useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { useTheme } from '../../context/ThemeContext'
-import { LogOut, Sun, Moon, Menu, X, Bell } from 'lucide-react'
+import { LogOut, Sun, Moon, Menu, X, Bell, Search, ChevronRight, Recycle, Leaf, User } from 'lucide-react'
 import { SketchTabs } from '../ui/SketchTabs'
 import toast from 'react-hot-toast'
+import { getImageUrl } from '../../utils/imageUrl'
 import './DashboardLayout.css'
 
 /**
  * DashboardLayout
  *
  * navItems  – sidebar links array
- * title     – current page title (still used as fallback / aria)
- * tabItems  – optional Array<{ value, label, icon }> — when provided, the
- *             topbar renders a SketchTabs bar instead of a plain h1.
- *             The tab `value` should match the last path segment so the
- *             layout can auto-detect the active tab from the URL.
- * onTabChange – called when user clicks a tab (receives value string)
+ * title     – current page title
+ * tabItems  – optional Array<{ value, label, icon }>
+ * onTabChange – called when user clicks a tab
  * children  – page content
+ * variant   – layout styling variant, e.g. "seller"
  */
 export default function DashboardLayout({
   navItems,
@@ -25,6 +24,7 @@ export default function DashboardLayout({
   title,
   tabItems,
   onTabChange,
+  variant,
 }) {
   const { user, logout, unreadCount } = useAuth()
   const { theme, toggleTheme } = useTheme()
@@ -32,10 +32,28 @@ export default function DashboardLayout({
   const location = useLocation()
   const [collapsed, setCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [searchQuery, setSearchQuery] = useState('')
+
+  const isSeller = variant === 'seller' || location.pathname.startsWith('/seller')
+  const isAdmin = variant === 'admin' || location.pathname.startsWith('/admin')
+  const isBuyer = variant === 'buyer' || location.pathname.startsWith('/buyer')
+  const isGreenTheme = isSeller || isAdmin || isBuyer
 
   const handleLogout = () => {
     logout()
     navigate('/')
+  }
+
+  const handleSearchSubmit = (e) => {
+    if (e.key === 'Enter' && searchQuery.trim()) {
+      if (isAdmin) {
+        navigate(`/admin/users?search=${encodeURIComponent(searchQuery.trim())}`)
+      } else if (isSeller) {
+        navigate(`/seller/materials?search=${encodeURIComponent(searchQuery.trim())}`)
+      } else if (isBuyer) {
+        navigate(`/buyer/explore?search=${encodeURIComponent(searchQuery.trim())}`)
+      }
+    }
   }
 
   // Derive active tab value from URL segment when tabItems is provided
@@ -48,7 +66,6 @@ export default function DashboardLayout({
     if (onTabChange) {
       onTabChange(value)
     } else if (tabItems) {
-      // Auto-navigate to the corresponding route
       const parts = location.pathname.split('/').filter(Boolean)
       parts[parts.length - 1] = value
       navigate('/' + parts.join('/'))
@@ -56,14 +73,28 @@ export default function DashboardLayout({
   }
 
   return (
-    <div className={`dash-layout ${collapsed ? 'collapsed' : ''}`}>
+    <div className={`dash-layout ${isGreenTheme ? 'seller-layout' : ''} ${isAdmin ? 'admin-layout' : ''} ${collapsed ? 'collapsed' : ''}`}>
       {/* ── Sidebar ── */}
       <aside className={`dash-sidebar ${mobileOpen ? 'mobile-open' : ''}`}>
         <div className="dash-sidebar-header">
           {!collapsed && (
             <div className="dash-logo">
-              <div className="logo-mark">SB</div>
-              <span className="logo-name">ScrapBazaar</span>
+              {isGreenTheme ? (
+                <div className="seller-brand-wrap">
+                  <div className="seller-logo-icon">
+                    <Recycle size={22} className="seller-recycle-icon" />
+                  </div>
+                  <div className="seller-brand-text">
+                    <span className="logo-name">ScrapBid</span>
+                    <span className="logo-tagline">Recycle · Trade · Grow</span>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <div className="logo-mark">SB</div>
+                  <span className="logo-name">ScrapBid</span>
+                </>
+              )}
             </div>
           )}
           <button
@@ -76,38 +107,82 @@ export default function DashboardLayout({
         </div>
 
         <nav className="dash-nav" aria-label="Dashboard navigation">
-          {navItems.map(item =>
-            item.divider ? (
-              <div key={item.label} className="dash-nav-divider">
-                {!collapsed && <span>{item.label}</span>}
-              </div>
-            ) : (
+          {navItems.map(item => {
+            if (item.divider) {
+              return (
+                <div key={item.label} className="dash-nav-divider">
+                  {!collapsed && <span>{item.label}</span>}
+                </div>
+              )
+            }
+
+            const isNotification = item.to?.includes('notifications') || item.label?.toLowerCase().includes('notification')
+            const count = isNotification && unreadCount > 0 ? unreadCount : item.badge
+
+            return (
               <NavLink
                 key={item.to}
                 to={item.to}
                 end={item.exact}
                 className={({ isActive }) => `dash-nav-link ${isActive ? 'active' : ''}`}
                 onClick={() => setMobileOpen(false)}
-                title={collapsed ? item.label : undefined}
+                title={collapsed ? `${item.label}${count ? ` (${count})` : ''}` : undefined}
               >
-                <span className="dash-nav-icon">{item.icon}</span>
+                <span className="dash-nav-icon">
+                  {item.icon}
+                  {collapsed && count != null && count > 0 && (
+                    <span className="dash-nav-icon-badge" aria-label={`${count} items`} />
+                  )}
+                </span>
                 {!collapsed && <span className="dash-nav-label">{item.label}</span>}
-                {!collapsed && item.badge && (
-                  <span className="dash-nav-badge">{item.badge}</span>
+                {!collapsed && count != null && count > 0 && (
+                  <span
+                    className={`dash-nav-badge ${isGreenTheme ? 'dash-badge-red' : isNotification ? 'dash-badge-green' : ''}`}
+                    aria-label={`${count} items`}
+                  >
+                    {count > 99 ? '99+' : count}
+                  </span>
+                )}
+                {!collapsed && isGreenTheme && (
+                  <ChevronRight size={14} className="dash-nav-arrow" />
                 )}
               </NavLink>
             )
-          )}
+          })}
         </nav>
+
+        {/* Promotional Green Card in Sidebar */}
+        {!collapsed && isGreenTheme && (
+          <div className="go-green-card">
+            <div className="ggc-icon-wrap">
+              <Leaf size={18} />
+            </div>
+            <div className="ggc-text">
+              <strong>{isAdmin ? 'Together for a Greener Tomorrow' : 'Go Green Together'}</strong>
+              <span>{isAdmin ? 'Reduce · Reuse · Recycle' : 'Turn Scrap into a Sustainable Future'}</span>
+            </div>
+          </div>
+        )}
 
         {/* User info at bottom */}
         <div className="dash-sidebar-footer">
           {!collapsed && (
-            <div className="dash-user-info">
-              <div className="dash-avatar">{user?.name?.charAt(0) || 'U'}</div>
+            <div className="dash-user-info" onClick={() => navigate(user?.role ? `/${user.role}/profile` : '/')} style={{ cursor: 'pointer' }}>
+              <div className="dash-avatar" style={{ overflow: 'hidden' }}>
+                {user?.avatar ? (
+                  <img
+                    src={getImageUrl(user.avatar)}
+                    alt={user.name}
+                    referrerPolicy="no-referrer"
+                    onError={(e) => { e.currentTarget.style.display = 'none' }}
+                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                  />
+                ) : null}
+                <span>{user?.name?.charAt(0) || (isAdmin ? 'A' : isSeller ? 'S' : isBuyer ? 'B' : 'U')}</span>
+              </div>
               <div className="dash-user-details">
-                <div className="dash-user-name">{user?.name}</div>
-                <div className="dash-user-role">{user?.role}</div>
+                <div className="dash-user-name">{isAdmin ? (user?.name || 'Admin') : user?.name?.replace(/ScrapBazaar/gi, 'ScrapBid')}</div>
+                <div className="dash-user-role">{isAdmin ? 'Super Admin' : isSeller ? 'Seller' : isBuyer ? 'Buyer' : user?.role}</div>
               </div>
             </div>
           )}
@@ -136,7 +211,18 @@ export default function DashboardLayout({
               <Menu size={20} />
             </button>
 
-            {tabItems ? (
+            {isGreenTheme ? (
+              <div className="seller-topbar-search">
+                <Search size={16} className="seller-search-icon" />
+                <input
+                  type="text"
+                  placeholder={isAdmin ? 'Search users, listings, or businesses...' : 'Search for scrap materials...'}
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onKeyDown={handleSearchSubmit}
+                />
+              </div>
+            ) : tabItems ? (
               /* ── Sketch tabs replace the plain h1 ── */
               <SketchTabs
                 tabs={tabItems}
@@ -146,8 +232,14 @@ export default function DashboardLayout({
                 className="dash-header-tabs"
               />
             ) : (
-              /* ── Plain page title (no tabs configured) ── */
-              <h1 className="dash-page-title" aria-label={title}>{title}</h1>
+              /* ── Breadcrumb trail & page title ── */
+              <div className="dash-breadcrumb-trail">
+                <span className="dash-breadcrumb-portal">
+                  {location.pathname.startsWith('/buyer') ? 'Buyer' : location.pathname.startsWith('/seller') ? 'Seller' : 'Admin'}
+                </span>
+                <span className="dash-breadcrumb-sep">/</span>
+                <h1 className="dash-page-title" aria-label={title}>{title}</h1>
+              </div>
             )}
           </div>
 
@@ -159,15 +251,39 @@ export default function DashboardLayout({
             >
               {theme === 'light' ? <Moon size={17} /> : <Sun size={17} />}
             </button>
-            <button className="btn btn-ghost btn-icon notification-btn" aria-label="Notifications">
+            <button
+              className="btn btn-ghost btn-icon notification-btn"
+              aria-label="Notifications"
+              onClick={() => navigate(user?.role ? `/${user.role}/notifications` : '/')}
+              title="Notifications"
+            >
               <Bell size={17} />
               {unreadCount > 0 && (
-                <span className="notif-dot" aria-label={`${unreadCount} unread`} />
+                <span className="notif-dot notif-dot-red" aria-label={`${unreadCount} unread`}>
+                  {unreadCount > 9 ? '9+' : unreadCount}
+                </span>
               )}
             </button>
-            <div className="dash-topbar-user">
-              <div className="dash-avatar sm">{user?.name?.charAt(0) || 'U'}</div>
-              <span>{user?.name?.split(' ')[0]}</span>
+            <div
+              className="dash-topbar-user"
+              onClick={() => navigate(user?.role ? `/${user.role}/profile` : '/')}
+              style={{ cursor: 'pointer' }}
+              title="View Profile"
+            >
+              <div className="dash-avatar sm" style={{ overflow: 'hidden' }}>
+                {user?.avatar ? (
+                  <img
+                    src={getImageUrl(user.avatar)}
+                    alt={user.name}
+                    referrerPolicy="no-referrer"
+                    onError={(e) => { e.currentTarget.style.display = 'none' }}
+                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                  />
+                ) : null}
+                <span>{user?.name?.charAt(0) || (isAdmin ? 'A' : isSeller ? 'S' : isBuyer ? 'B' : 'U')}</span>
+              </div>
+              <span className="dash-topbar-username">{user?.name ? user.name.split(' ')[0] : (isAdmin ? 'Admin' : isBuyer ? 'Buyer' : 'Seller')}</span>
+              {isGreenTheme && <ChevronRight size={13} style={{ transform: 'rotate(90deg)', color: 'var(--text-muted)' }} />}
             </div>
           </div>
         </header>
@@ -180,3 +296,5 @@ export default function DashboardLayout({
     </div>
   )
 }
+// Clean verified ScrapBid layout
+

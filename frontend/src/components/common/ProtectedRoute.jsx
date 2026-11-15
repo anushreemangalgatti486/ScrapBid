@@ -21,9 +21,9 @@ export default function ProtectedRoute({ children, allowedRoles = [] }) {
     return <Navigate to="/" replace />
   }
 
-  // Check verification for buyers and sellers
-  if (user.role !== 'admin' && user.verificationStatus === 'pending') {
-    if (!location.pathname.includes('/auth/verify')) {
+  // Sellers & Buyers CANNOT access their dashboard until admin has approved business details
+  if (['seller', 'buyer'].includes(user.role) && user.verificationStatus !== 'approved') {
+    if (!location.pathname.startsWith('/auth/verify')) {
       return <Navigate to="/auth/verify" replace />
     }
   }

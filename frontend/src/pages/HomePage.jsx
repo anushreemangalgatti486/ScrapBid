@@ -6,11 +6,12 @@ import PolaroidLineCarousel from '../components/ui/PolaroidLineCarousel'
 import { Marquee } from '../components/ui/Marquee'
 import HowItWorks from '../components/ui/HowItWorks'
 import ComparisonSection from '../components/ui/ComparisonSection'
+import AnimatedText from '../components/ui/animated-text'
 import {
-  ShieldCheck, TrendingUp, Leaf, ArrowRight, ChevronRight,
+  ShieldCheck, TrendingUp, Leaf, ArrowRight, ChevronRight, ChevronDown,
   Factory, Zap, Package, Scale, FileCheck, Clock,
   Award, Users, BarChart3, Globe, CheckCircle2,
-  Recycle, Truck, CreditCard, Bell, Star, Play,
+  Recycle, Truck, CreditCard, Bell, Star,
   BadgeCheck, IndianRupee, Weight, Building2
 } from 'lucide-react'
 import './HomePage.css'
@@ -41,7 +42,7 @@ const WHY_CARDS = [
   { icon: <Scale        size={28} />, title: 'Transparent Pricing', desc: 'All bids, quantities and prices are visible in real-time. Full digital audit trail for every transaction.' },
   { icon: <Package      size={28} />, title: 'Easy Discovery', desc: 'Search and filter thousands of scrap listings by category, grade, quantity and location.' },
   { icon: <FileCheck    size={28} />, title: 'Digital Documentation', desc: 'Auto-generated invoices, weighment slips and complete transaction history — all in one place.' },
-  { icon: <Leaf         size={28} />, title: 'Greener Future', desc: 'Every tonne traded through ScrapBazaar is directed to verified recyclers — not backyard furnaces.' },
+  { icon: <Leaf         size={28} />, title: 'Greener Future', desc: 'Every tonne traded through ScrapBid is directed to verified recyclers — not backyard furnaces.' },
 ]
 
 const CATEGORIES = [
@@ -129,7 +130,7 @@ const FAQS = [
   { q: 'How long does verification take?', a: 'Most accounts are verified within 24–48 working hours. You will receive an email and SMS confirmation once approved.' },
   { q: 'How does the bidding work?', a: 'Sellers list a material lot with a starting price and auction duration. Verified buyers place bids in real-time. The auction closes at the set time and the highest valid bid wins.' },
   { q: 'How are payments handled?', a: 'Buyer payments are processed securely through our integrated payment system and released to the seller only after pickup and weighment confirmation.' },
-  { q: 'Do you operate across India?', a: 'Yes. ScrapBazaar has a pan-India network of verified buyers and sellers across all major industrial states.' },
+  { q: 'Do you operate across India?', a: 'Yes. ScrapBid has a pan-India network of verified buyers and sellers across all major industrial states.' },
 ]
 
 /* ─── components ─── */
@@ -155,48 +156,99 @@ function FaqItem({ q, a }) {
   )
 }
 
-/* ─── Word-by-word animated heading component ─── */
-function AnimatedHeading({ text, secondLine, className = '' }) {
-  const ref = useRef(null)
-  const [visible, setVisible] = useState(false)
+/* ─── Video Showcase with Sound Component (Always-On Audio) ─── */
+function ShowcaseVideo() {
+  const videoRef = useRef(null)
 
   useEffect(() => {
-    const el = ref.current
-    if (!el) return
-    const obs = new IntersectionObserver(
-      ([entry]) => { if (entry.isIntersecting) { setVisible(true); obs.disconnect() } },
-      { threshold: 0.3 }
-    )
-    obs.observe(el)
-    return () => obs.disconnect()
+    const video = videoRef.current
+    if (!video) return
+
+    video.muted = false
+    video.volume = 1.0
+
+    const playPromise = video.play()
+    if (playPromise !== undefined) {
+      playPromise.catch(() => {
+        // If autoplay with sound is blocked by browser policy on load,
+        // play muted initially, then unmute on first user interaction.
+        video.muted = true
+        video.play().catch(() => {})
+
+        const enableAudio = () => {
+          if (videoRef.current) {
+            videoRef.current.muted = false
+            videoRef.current.volume = 1.0
+            videoRef.current.play().catch(() => {})
+          }
+          window.removeEventListener('click', enableAudio)
+          window.removeEventListener('touchstart', enableAudio)
+          window.removeEventListener('keydown', enableAudio)
+          window.removeEventListener('scroll', enableAudio)
+        }
+
+        window.addEventListener('click', enableAudio, { once: true })
+        window.addEventListener('touchstart', enableAudio, { once: true })
+        window.addEventListener('keydown', enableAudio, { once: true })
+        window.addEventListener('scroll', enableAudio, { once: true })
+      })
+    }
   }, [])
 
-  const renderWords = (str, lineOffset = 0) =>
-    str.split(' ').map((word, i) => (
-      <span key={i} className="word-wrap">
-        <span
-          className={`word-inner ${visible ? 'word-visible' : ''}`}
-          style={{ transitionDelay: `${(lineOffset + i) * 0.07}s` }}
-        >
-          {word}&nbsp;
-        </span>
-      </span>
-    ))
+  const handleVideoClick = () => {
+    if (!videoRef.current) return
+    videoRef.current.muted = false
+    videoRef.current.volume = 1.0
+    if (videoRef.current.paused) {
+      videoRef.current.play().catch(() => {})
+    }
+  }
 
   return (
-    <h2 ref={ref} className={`animated-heading ${className}`}>
-      <span className="heading-line-1">{renderWords(text, 0)}</span>
-      {secondLine && (
-        <span className="heading-line-2">
-          {renderWords(secondLine, text.split(' ').length)}
-        </span>
-      )}
-    </h2>
+    <div className="showcase-video-wrapper scroll-reveal">
+      <div className="showcase-video-card">
+        {/* Glow ambient background */}
+        <div className="showcase-video-glow" aria-hidden="true" />
+
+        {/* Video Player Frame */}
+        <div className="showcase-media-frame" onClick={handleVideoClick}>
+          <video
+            ref={videoRef}
+            src="/seller-buyer-animation.mp4"
+            className="showcase-video-element"
+            autoPlay
+            loop
+            muted={false}
+            playsInline
+          />
+        </div>
+      </div>
+    </div>
   )
 }
 
 /* ─── main page ─── */
 export default function HomePage() {
+  const [hasScrolled, setHasScrolled] = useState(false)
+
+  // Listen to window scroll to fade out the scroll indicator smoothly
+  useEffect(() => {
+    const handleScroll = () => {
+      setHasScrolled(window.scrollY > 60)
+    }
+    window.addEventListener('scroll', handleScroll, { passive: true })
+    return () => window.removeEventListener('scroll', handleScroll)
+  }, [])
+
+  const handleScrollDown = () => {
+    const nextSection = document.querySelector('.categories-ticker') || document.querySelector('.stats-bar')
+    if (nextSection) {
+      nextSection.scrollIntoView({ behavior: 'smooth' })
+    } else {
+      window.scrollTo({ top: window.innerHeight, behavior: 'smooth' })
+    }
+  }
+
   // Intersection observer for scroll animations — slow Scrapio-style
   useEffect(() => {
     const observer = new IntersectionObserver(
@@ -228,9 +280,7 @@ export default function HomePage() {
             playsInline
             poster="/hero-scrap.jpg"
           >
-            {/* Free Pexels scrap/industrial videos */}
-            <source src="https://videos.pexels.com/video-files/3121458/3121458-uhd_2560_1440_25fps.mp4" type="video/mp4" />
-            <source src="https://videos.pexels.com/video-files/4057156/4057156-hd_1920_1080_25fps.mp4" type="video/mp4" />
+            <source src="/hero-background.mp4" type="video/mp4" />
           </video>
           <div className="hero-video-overlay" />
         </div>
@@ -267,13 +317,24 @@ export default function HomePage() {
             </div>
           </div>
 
-          {/* ── RIGHT: floating cards ── */}
+          {/* ── RIGHT: floating cards (Horizontal Layout) ── */}
           <div className="hero-right">
             <div className="hero-card seller-card">
-              <div className="hero-card-icon">
-                <Factory size={30} />
+              <div className="hero-card-top">
+                <div className="hero-card-icon">
+                  <Factory size={26} />
+                </div>
+                <div className="hero-card-badge-wrap">
+                  <span className="hero-card-badge seller-badge">For Sellers</span>
+                  <AnimatedText
+                    text="Register as a Scrap Seller"
+                    className="font-bold text-slate-900 dark:text-slate-100 text-base leading-snug"
+                    animationType="words"
+                    staggerDelay={0.05}
+                    duration={0.5}
+                  />
+                </div>
               </div>
-              <h3>Register as a<br /><strong>Scrap Seller</strong></h3>
               <p>List your scrap, get the best bids from verified buyers and sell with confidence.</p>
               <ul className="hero-card-features">
                 <li><CheckCircle2 size={13} /> Get Maximum Price</li>
@@ -287,10 +348,21 @@ export default function HomePage() {
             </div>
 
             <div className="hero-card buyer-card">
-              <div className="hero-card-icon buyer-icon">
-                <Truck size={30} />
+              <div className="hero-card-top">
+                <div className="hero-card-icon buyer-icon">
+                  <Truck size={26} />
+                </div>
+                <div className="hero-card-badge-wrap">
+                  <span className="hero-card-badge buyer-badge">For Buyers</span>
+                  <AnimatedText
+                    text="Register as a Scrap Buyer"
+                    className="font-bold text-slate-900 dark:text-slate-100 text-base leading-snug"
+                    animationType="words"
+                    staggerDelay={0.05}
+                    duration={0.5}
+                  />
+                </div>
               </div>
-              <h3>Register as a<br /><strong>Scrap Buyer</strong></h3>
               <p>Source quality scrap from verified sellers, get competitive prices and manage your procurement easily.</p>
               <ul className="hero-card-features">
                 <li><CheckCircle2 size={13} /> Access Verified Sellers</li>
@@ -304,6 +376,20 @@ export default function HomePage() {
             </div>
           </div>
         </div>
+
+        {/* ── Down Center: Premium Luxury Scroll Down UI ── */}
+        <button
+          type="button"
+          className={`hero-scroll-down ${hasScrolled ? 'scrolled-out' : ''}`}
+          onClick={handleScrollDown}
+          aria-label="Scroll down to explore"
+        >
+          <span className="scroll-down-text">Scroll to explore</span>
+          <div className="scroll-mouse-pill">
+            <span className="scroll-mouse-wheel" />
+          </div>
+          <ChevronDown size={15} className="scroll-down-arrow" />
+        </button>
       </section>
 
       {/* ─── MATERIAL CATEGORIES MARQUEE (Scrapio-style top ticker) ─── */}
@@ -348,11 +434,10 @@ export default function HomePage() {
         <div className="container">
           <div className="promise-inner">
             <div className="promise-label scroll-reveal">Our Promise</div>
-            <AnimatedHeading
-              text="Making Scrap Trading Simple, Transparent"
-              secondLine="& Better for Everyone."
-              className="promise-heading"
-            />
+            <h2 className="promise-heading">
+              Making Scrap Trading Simple, Transparent<br />
+              <span style={{ color: 'rgba(255,255,255,0.7)' }}>&amp; Better for Everyone.</span>
+            </h2>
             <div className="promise-pillars scroll-reveal">
               <div className="promise-pillar"><CheckCircle2 size={18} /> No Hidden Cuts</div>
               <div className="promise-pillar"><CheckCircle2 size={18} /> Transparent Bidding</div>
@@ -366,7 +451,7 @@ export default function HomePage() {
       <section className="section-pad why-section">
         <div className="container">
           <div className="section-header scroll-reveal">
-            <div className="section-tag"><Award size={14} /> Why ScrapBazaar</div>
+            <div className="section-tag"><Award size={14} /> Why ScrapBid</div>
             <h2 className="section-title">The Scrap Market Is Changing.</h2>
             <p className="section-subtitle">
               From offline deals and limited choices to a smarter way to discover, bid and trade scrap at scale.
@@ -387,20 +472,8 @@ export default function HomePage() {
       {/* ─── COMPARISON ─── */}
       <ComparisonSection />
 
-      {/* ─── HOW IT WORKS ─── */}
-      <section className="how-section section-pad">
-        <div className="container">
-          <div className="section-header scroll-reveal">
-            <div className="section-tag"><Zap size={14} /> How It Works</div>
-            <h2 className="section-title">Sellers list. Buyers bid. Best price wins.</h2>
-            <p className="section-subtitle">Pickup, weighment and payment tracked in one place.</p>
-          </div>
-        </div>
-        <HowItWorks
-          sellerSteps={HOW_SELLER}
-          buyerSteps={HOW_BUYER}
-        />
-      </section>
+      {/* ─── HOW SCRAPBID WORKS ─── */}
+      <HowItWorks />
 
       {/* ─── MATERIAL CATEGORIES ─── */}
       <section className="categories-section section-pad">
@@ -438,36 +511,64 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* ─── FOR SELLERS & BUYERS HIGHLIGHTS ─── */}
+      {/* ─── FOR SELLERS & BUYERS HIGHLIGHTS (Left: Vertical Cards | Right: Video with Music) ─── */}
       <section className="highlights-section section-pad">
         <div className="container">
-          <div className="highlights-grid">
-            <div className="highlight-card highlight-seller scroll-reveal">
-              <div className="highlight-label">For Scrap Sellers</div>
-              <h2>Get the Best Price for Every Kilo</h2>
-              <p>Stop depending on a single local dealer. Put your scrap in front of hundreds of verified buyers and let them compete for it.</p>
-              <ul className="highlight-list">
-                <li><CheckCircle2 size={16} /> <b>Competitive live bidding</b> — Multiple buyers bid on your lot. You choose the best offer.</li>
-                <li><CheckCircle2 size={16} /> <b>Secure payments</b> — Funds are confirmed before pickup.</li>
-                <li><CheckCircle2 size={16} /> <b>Compliance made easy</b> — Digital invoices and full transaction history.</li>
-              </ul>
-              <Link to="/sellers" className="btn btn-primary">
-                Start Selling <ArrowRight size={16} />
-              </Link>
+          <div className="section-header scroll-reveal">
+            <div className="section-tag"><Award size={14} /> Ecosystem Highlights</div>
+            <h2 className="section-title">Built for Verified Sellers &amp; Serious Buyers</h2>
+            <p className="section-subtitle">
+              Experience seamless scrap auctions, live bidding, and end-to-end digital transactions on any device.
+            </p>
+          </div>
+
+          <div className="highlights-layout">
+            {/* ── LEFT: Video showcase with music always on ── */}
+            <div className="highlights-video-col">
+              <ShowcaseVideo />
             </div>
 
-            <div className="highlight-card highlight-buyer scroll-reveal">
-              <div className="highlight-label buyer-label">For Scrap Buyers</div>
-              <h2>Reliable Supply, Zero Guesswork</h2>
-              <p>Source consistent, quality raw material from verified sellers — and manage every purchase from one dashboard.</p>
-              <ul className="highlight-list">
-                <li><CheckCircle2 size={16} /> <b>KYC-verified sellers</b> — Every seller is checked before they list material.</li>
-                <li><CheckCircle2 size={16} /> <b>Bulk procurement</b> — Filter by material, grade, quantity and location.</li>
-                <li><CheckCircle2 size={16} /> <b>Easy invoicing</b> — GST-ready invoices and payment records in one place.</li>
-              </ul>
-              <Link to="/buyers" className="btn btn-amber">
-                Start Buying <ArrowRight size={16} />
-              </Link>
+            {/* ── RIGHT: Vertically stacked cards ── */}
+            <div className="highlights-cards-col">
+              <div className="highlight-card highlight-seller scroll-reveal">
+                <div className="highlight-label">For Scrap Sellers</div>
+                <AnimatedText
+                  text="Get the Best Price for Every Kilo"
+                  className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight mb-2"
+                  animationType="words"
+                  staggerDelay={0.05}
+                  duration={0.5}
+                />
+                <p>Stop depending on a single local dealer. Put your scrap in front of hundreds of verified buyers and let them compete for it.</p>
+                <ul className="highlight-list">
+                  <li><CheckCircle2 size={16} /> <b>Competitive live bidding</b> — Multiple buyers bid on your lot. You choose the best offer.</li>
+                  <li><CheckCircle2 size={16} /> <b>Secure payments</b> — Funds are confirmed before pickup.</li>
+                  <li><CheckCircle2 size={16} /> <b>Compliance made easy</b> — Digital invoices and full transaction history.</li>
+                </ul>
+                <Link to="/sellers" className="btn btn-primary">
+                  Start Selling <ArrowRight size={16} />
+                </Link>
+              </div>
+
+              <div className="highlight-card highlight-buyer scroll-reveal">
+                <div className="highlight-label buyer-label">For Scrap Buyers</div>
+                <AnimatedText
+                  text="Reliable Supply, Zero Guesswork"
+                  className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight mb-2"
+                  animationType="words"
+                  staggerDelay={0.05}
+                  duration={0.5}
+                />
+                <p>Source consistent, quality raw material from verified sellers — and manage every purchase from one dashboard.</p>
+                <ul className="highlight-list">
+                  <li><CheckCircle2 size={16} /> <b>KYC-verified sellers</b> — Every seller is checked before they list material.</li>
+                  <li><CheckCircle2 size={16} /> <b>Bulk procurement</b> — Filter by material, grade, quantity and location.</li>
+                  <li><CheckCircle2 size={16} /> <b>Easy invoicing</b> — GST-ready invoices and payment records in one place.</li>
+                </ul>
+                <Link to="/buyers" className="btn btn-amber">
+                  Start Buying <ArrowRight size={16} />
+                </Link>
+              </div>
             </div>
           </div>
         </div>
@@ -477,21 +578,49 @@ export default function HomePage() {
       <section className="trust-section section-pad">
         <div className="container">
           <div className="section-header scroll-reveal">
-            <div className="section-tag"><Star size={14} /> Built for Trust</div>
-            <h2 className="section-title">We Handle Verification, Payments & Paperwork</h2>
+            <div className="section-tag trust-pill-tag">
+              <ShieldCheck size={14} /> BUILT FOR TRUST
+            </div>
+            <h2 className="section-title">We Handle Verification, Payments &amp; Paperwork</h2>
             <p className="section-subtitle">So both buyers and sellers can focus entirely on the deal.</p>
           </div>
           <div className="trust-grid">
             {[
-              { icon: <TrendingUp size={24} />, title: 'Real-Time Bidding', desc: 'Transparent, live bids so the true market price surfaces every day — not last week\'s rate card.' },
-              { icon: <ShieldCheck size={24} />, title: 'Secure Payments', desc: 'Money is held safely and released only when both sides confirm pickup and weighment.' },
-              { icon: <CheckCircle2 size={24} />, title: 'Verified Businesses', desc: 'KYC and business document checks for every seller and buyer before they go live on the platform.' },
-              { icon: <FileCheck   size={24} />, title: 'Digital Invoicing', desc: 'Auto-generated invoices and complete transaction records accessible anytime.' },
-              { icon: <BarChart3   size={24} />, title: 'Analytics & Reports', desc: 'Track your trading activity, revenue, and material demand with detailed dashboards.' },
-              { icon: <Globe       size={24} />, title: 'Pan-India Network', desc: 'Buyers and sellers across all major industrial states — growing every day.' },
+              {
+                image: '/images/trust/bidding.png',
+                title: 'Real-Time Bidding',
+                desc: 'Transparent, live bids so the true market price surfaces every day — not last week\'s rate card.'
+              },
+              {
+                image: '/images/trust/payments.png',
+                title: 'Secure Payments',
+                desc: 'Money is held safely and released only when both sides confirm pickup and weighment.'
+              },
+              {
+                image: '/images/trust/kyc.png',
+                title: 'Verified Businesses',
+                desc: 'KYC and business document checks for every seller and buyer before they go live on the platform.'
+              },
+              {
+                image: '/images/trust/invoicing.png',
+                title: 'Digital Invoicing',
+                desc: 'Auto-generated invoices and complete transaction records accessible anytime.'
+              },
+              {
+                image: '/images/trust/analytics.png',
+                title: 'Analytics & Reports',
+                desc: 'Track your trading activity, revenue, and material demand with detailed dashboards.'
+              },
+              {
+                image: '/images/trust/network.png',
+                title: 'Pan-India Network',
+                desc: 'Buyers and sellers across all major industrial states — growing every day.'
+              },
             ].map((t, i) => (
-              <div key={i} className="trust-card card scroll-reveal">
-                <div className="trust-icon">{t.icon}</div>
+              <div key={i} className="trust-card scroll-reveal">
+                <div className="trust-card-graphic">
+                  <img src={t.image} alt={t.title} loading="lazy" />
+                </div>
                 <h4>{t.title}</h4>
                 <p>{t.desc}</p>
               </div>
@@ -521,7 +650,7 @@ export default function HomePage() {
           <div className="cta-inner scroll-reveal">
             <div className="cta-text">
               <h2>Ready to turn your scrap into value?</h2>
-              <p>Join thousands of businesses already trading smarter and greener on ScrapBazaar.</p>
+              <p>Join thousands of businesses already trading smarter and greener on ScrapBid.</p>
             </div>
             <div className="cta-actions">
               <Link to="/auth/register?role=seller" className="btn btn-primary btn-xl">

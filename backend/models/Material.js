@@ -24,7 +24,7 @@ const materialSchema = new mongoose.Schema({
 
   // Stock
   quantity:          { type: Number, required: true, min: 0 },
-  unit:              { type: String, enum: ['kg', 'tonnes', 'pieces', 'litres'], default: 'tonnes' },
+  unit:              { type: String, enum: ['kg', 'tonnes', 'pieces'], default: 'tonnes' },
   location:          { type: String },
   stockAvailability: { type: String, enum: ['available', 'upcoming'], default: 'available' },
 

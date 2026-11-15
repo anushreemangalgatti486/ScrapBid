@@ -1,3 +1,4 @@
+require('dotenv').config({ path: require('path').join(__dirname, '.env') })
 require('dotenv').config()
 const http      = require('http')
 const express   = require('express')
@@ -126,15 +127,29 @@ app.use((err, req, res, next) => {
 async function connectDB() {
   const uri = process.env.MONGODB_URI || ''
 
-  if (!uri || uri === 'mongodb://localhost:27017/scrapbazaar') {
+  const mongoHost = uri || 'mongodb://127.0.0.1:27017/scrapbid'
+  const isLocal = !uri || uri.includes('localhost') || uri.includes('127.0.0.1')
+
+  if (isLocal) {
     // Check if local MongoDB is running
     try {
-      await mongoose.connect('mongodb://localhost:27017/scrapbazaar', {
-        serverSelectionTimeoutMS: 2000,
+      const connStr = uri || 'mongodb://127.0.0.1:27017/scrapbid'
+      await mongoose.connect(connStr, {
+        serverSelectionTimeoutMS: 5000,
       })
       console.log('✅ Connected to local MongoDB')
       return true
-    } catch {
+    } catch (err) {
+      // Fallback try with 127.0.0.1 if localhost failed
+      try {
+        await mongoose.connect('mongodb://127.0.0.1:27017/scrapbid', {
+          serverSelectionTimeoutMS: 5000,
+        })
+        console.log('✅ Connected to local MongoDB (127.0.0.1)')
+        return true
+      } catch (err2) {
+        console.log('Local MongoDB error:', err.message, err2.message)
+      }
       console.log('\n' + '='.repeat(60))
       console.log('  ❌  NO DATABASE CONNECTED')
       console.log('='.repeat(60))
@@ -144,7 +159,7 @@ async function connectDB() {
       console.log('  2. Sign up free → Create a free M0 cluster')
       console.log('  3. Click "Connect" → "Drivers" → copy the URI')
       console.log('  4. Edit backend/.env and set:')
-      console.log('     MONGODB_URI=mongodb+srv://<user>:<pass>@cluster.mongodb.net/scrapbazaar')
+      console.log('     MONGODB_URI=mongodb+srv://<user>:<pass>@cluster.mongodb.net/scrapbid')
       console.log('  5. Restart the backend')
       console.log('\n  OR install MongoDB locally:')
       console.log('  https://www.mongodb.com/try/download/community')
@@ -174,11 +189,11 @@ async function main() {
       catch (e) { console.error('Cron error:', e.message) }
     })
     console.log(`\n✅ Database ready`)
-    console.log(`   Admin → ${process.env.ADMIN_EMAIL || 'admin@scrapbazaar.in'} / ${process.env.ADMIN_PASSWORD || 'Admin@123456'}`)
+    console.log(`   Admin → ${process.env.ADMIN_EMAIL || 'admin@scrapbid.in'} / ${process.env.ADMIN_PASSWORD || 'Admin@123456'}`)
   }
 
   httpServer.listen(PORT, () => {
-    console.log(`\n🚀 ScrapBazaar API  →  http://localhost:${PORT}`)
+    console.log(`\n🚀 ScrapBid API  →  http://localhost:${PORT}`)
     console.log(`   DB: ${dbOk ? 'Connected ✅' : 'NOT connected ❌  — registration/login will fail'}`)
     console.log(`   Health: http://localhost:${PORT}/api/health\n`)
   })

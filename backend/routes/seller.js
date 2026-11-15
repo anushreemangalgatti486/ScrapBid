@@ -3,8 +3,9 @@ const router    = express.Router()
 const Material  = require('../models/Material')
 const Bid       = require('../models/Bid')
 const Transaction = require('../models/Transaction')
-const { protect, restrictTo } = require('../middleware/auth')
+const { protect, restrictTo, requireVerified } = require('../middleware/auth')
 const { uploadMaterialImages, getFileUrl } = require('../middleware/upload')
+const { healAndReconcileTransactions } = require('../utils/transactionReconciler')
 
 router.use(protect, restrictTo('seller'))
 
@@ -13,21 +14,42 @@ router.get('/stats', async (req, res) => {
   try {
     const materials = await Material.find({ seller: req.user._id, isActive: true }).lean()
     const totalListings   = materials.length
-    const activeAuctions  = materials.filter(m => m.auction?.status === 'active').length
-    const successfulSales = materials.filter(m => m.auction?.status === 'closed' && m.auction?.winner).length
-    const txns = await Transaction.find({ seller: req.user._id, paymentStatus: 'successful' }).lean()
-    const totalRevenue = txns.reduce((acc, t) => acc + (t.totalAmount || 0), 0)
+    const activeAuctions  = materials.filter(m => m.auction?.status === 'active' && !m.auction?.winner).length
+    const successfulSales = materials.filter(m => m.auction?.status === 'closed' || Boolean(m.auction?.winner)).length
+
+    // All seller transactions
+    const allTxns = await Transaction.find({ seller: req.user._id })
+      .populate('buyer', 'name businessName email phone')
+      .populate('material', 'name category quantity unit')
+      .sort({ createdAt: -1 })
+      .lean()
+
+    await healAndReconcileTransactions(allTxns)
+
+    const completedTxns = allTxns.filter(t => t.reconciled?.isCompleted)
+    const totalRevenue = completedTxns.reduce((acc, t) => acc + (t.reconciled?.sellerPayout || 0), 0)
+    const activeDeals = allTxns.filter(t => t.reconciled?.unifiedStatus !== 'CANCELLED')
+    const totalDealValue = activeDeals.reduce((acc, t) => acc + (t.reconciled?.sellerPayout || 0), 0)
+    const advanceReceived = activeDeals.reduce((acc, t) => acc + (t.reconciled?.sellerAdvanceReceivedAmount || 0), 0)
+    const balanceReceivable = activeDeals.reduce((acc, t) => acc + (t.reconciled?.sellerRemainingReceivable || 0), 0)
+
+    // Weighment pending/disputed counts
+    const pendingWeighments = allTxns.filter(t => ['awaiting_weight', 'weight_submitted'].includes(t.weightVerificationStatus)).length
+    const disputedWeighments = allTxns.filter(t => ['weight_disputed', 'admin_review'].includes(t.weightVerificationStatus)).length
+
+    // Bidding activity
+    const materialIds = materials.map(m => m._id)
+    const allBids = await Bid.find({ material: { $in: materialIds } }).lean()
+    const totalBids = allBids.length
 
     // Monthly sales (last 6 months)
     const monthlySalesMap = {}
-    txns.forEach(t => {
-      const key = new Date(t.paidAt || t.createdAt).toLocaleString('default', { month: 'short', year: '2-digit' })
-      monthlySalesMap[key] = (monthlySalesMap[key] || 0) + (t.totalAmount || 0)
+    completedTxns.forEach(t => {
+      const key = new Date(t.completedAt || t.paidAt || t.createdAt).toLocaleString('default', { month: 'short', year: '2-digit' })
+      monthlySalesMap[key] = (monthlySalesMap[key] || 0) + (t.reconciled?.sellerPayout || 0)
     })
     const monthlySales = Object.entries(monthlySalesMap).map(([month, revenue]) => ({ month, revenue }))
 
-    // Bidding activity
-    const allBids = await Bid.find({ material: { $in: materials.map(m => m._id) } }).lean()
     const activityMap = {}
     allBids.forEach(b => {
       const key = new Date(b.createdAt).toLocaleString('default', { month: 'short' })
@@ -35,7 +57,21 @@ router.get('/stats', async (req, res) => {
     })
     const biddingActivity = Object.entries(activityMap).map(([month, bids]) => ({ month, bids }))
 
-    res.json({ totalListings, activeAuctions, successfulSales, totalRevenue, monthlySales, biddingActivity })
+    res.json({
+      totalListings,
+      activeAuctions,
+      successfulSales,
+      totalRevenue,
+      totalDealValue,
+      advanceReceived,
+      balanceReceivable,
+      pendingWeighments,
+      disputedWeighments,
+      totalBids,
+      monthlySales,
+      biddingActivity,
+      recentTransactions: allTxns.slice(0, 5),
+    })
   } catch (err) {
     res.status(500).json({ message: err.message })
   }
@@ -45,7 +81,20 @@ router.get('/stats', async (req, res) => {
 router.get('/analytics', async (req, res) => {
   try {
     const materials = await Material.find({ seller: req.user._id }).lean()
-    const txns = await Transaction.find({ seller: req.user._id }).lean()
+    const materialIds = materials.map(m => m._id)
+
+    const txns = await Transaction.find({ seller: req.user._id })
+      .populate('buyer', 'name email companyName businessName phone')
+      .populate('material', 'name category quantity unit startingPrice images')
+      .sort({ createdAt: -1 })
+      .lean()
+    await healAndReconcileTransactions(txns)
+
+    const allBids = await Bid.find({ material: { $in: materialIds } })
+      .populate('material', 'name category startingPrice')
+      .populate('bidder', 'name companyName')
+      .sort({ createdAt: -1 })
+      .lean()
 
     // Continuous 6-month window
     const months = []
@@ -56,36 +105,148 @@ router.get('/analytics', async (req, res) => {
     }
 
     const monthlySalesMap = {}
-    months.forEach(m => { monthlySalesMap[m] = 0 })
+    const monthlyBidsMap = {}
+    const monthlyLotsMap = {}
+    months.forEach(m => {
+      monthlySalesMap[m] = 0
+      monthlyBidsMap[m] = 0
+      monthlyLotsMap[m] = 0
+    })
+
     txns.forEach(t => {
-      const key = new Date(t.paidAt || t.createdAt).toLocaleString('default', { month: 'short' })
+      const r = t.reconciled
+      if (!r || !r.isCompleted) return
+      const key = new Date(t.completedAt || t.paidAt || t.createdAt).toLocaleString('default', { month: 'short' })
       if (monthlySalesMap[key] !== undefined) {
-        monthlySalesMap[key] += (t.totalAmount || 0)
+        monthlySalesMap[key] += r.sellerPayout
+        monthlyLotsMap[key] += 1
       }
     })
-    const monthlySales = months.map(month => ({ month, revenue: monthlySalesMap[month] }))
 
-    // Demand by category (bids per category)
-    const allBids = await Bid.find({ material: { $in: materials.map(m => m._id) } }).populate('material', 'category').lean()
+    allBids.forEach(b => {
+      const key = new Date(b.createdAt).toLocaleString('default', { month: 'short' })
+      if (monthlyBidsMap[key] !== undefined) {
+        monthlyBidsMap[key] += 1
+      }
+    })
+
+    const monthlySales = months.map(month => ({
+      month,
+      revenue: Math.round(monthlySalesMap[month]),
+      lotsSold: monthlyLotsMap[month],
+      bidsCount: monthlyBidsMap[month]
+    }))
+
+    // Category breakdown
     const catMap = {}
+    materials.forEach(m => {
+      const cat = m.category || 'Other'
+      if (!catMap[cat]) catMap[cat] = { category: cat, listings: 0, bids: 0, revenue: 0, quantityKg: 0 }
+      catMap[cat].listings += 1
+      catMap[cat].quantityKg += (m.quantity || 0)
+    })
+
     allBids.forEach(b => {
       const cat = b.material?.category || 'Other'
-      catMap[cat] = (catMap[cat] || 0) + 1
+      if (!catMap[cat]) catMap[cat] = { category: cat, listings: 0, bids: 0, revenue: 0, quantityKg: 0 }
+      catMap[cat].bids += 1
     })
-    const demandByCategory = Object.entries(catMap).map(([category, bids]) => ({ category, bids }))
 
-    const totalRevenue = txns.reduce((acc, t) => acc + (t.totalAmount || 0), 0)
+    txns.forEach(t => {
+      const cat = t.material?.category || 'Other'
+      if (catMap[cat] && t.reconciled?.isCompleted) {
+        catMap[cat].revenue += t.reconciled.sellerPayout
+      }
+    })
+
+    const demandByCategory = Object.values(catMap)
+
+    const completedSellerTxns = txns.filter(t => t.reconciled?.isCompleted)
+    const totalRevenue = completedSellerTxns.reduce((acc, t) => acc + (t.reconciled?.sellerPayout || 0), 0)
     const totalListings = materials.length
+    const activeListings = materials.filter(m => m.auctionStatus === 'active').length
+    const completedListings = materials.filter(m => m.auctionStatus === 'ended' || m.isSold).length
     const totalBidsReceived = allBids.length
 
-    res.json({ totalListings, totalBidsReceived, totalRevenue, monthlySales, demandByCategory })
+    const totalWeightTraded = completedSellerTxns.reduce((acc, t) => {
+      return acc + (t.reconciled?.effectiveWeight || 0)
+    }, 0)
+
+    const avgSellingPrice = completedSellerTxns.length > 0
+      ? Math.round(completedSellerTxns.reduce((sum, t) => sum + (t.reconciled?.ratePerKg || 0), 0) / completedSellerTxns.length)
+      : 0
+
+    const clearanceRate = totalListings > 0
+      ? Math.round((completedListings / totalListings) * 100)
+      : 0
+
+    // Top performing lots
+    const topLots = materials
+      .map(m => {
+        const matBids = allBids.filter(b => b.material?._id?.toString() === m._id?.toString())
+        const highestBid = matBids.length > 0 ? Math.max(...matBids.map(b => b.bidAmount || 0)) : (m.currentBid || m.startingPrice)
+        const priceLiftPercent = m.startingPrice && highestBid > m.startingPrice
+          ? Math.round(((highestBid - m.startingPrice) / m.startingPrice) * 100)
+          : 0
+        return {
+          id: m._id,
+          name: m.name,
+          category: m.category,
+          quantity: m.quantity,
+          unit: m.unit || 'kg',
+          startingPrice: m.startingPrice,
+          highestBid,
+          priceLiftPercent,
+          bidsCount: matBids.length,
+          status: m.auctionStatus,
+          isSold: m.isSold
+        }
+      })
+      .sort((a, b) => b.bidsCount - a.bidsCount || b.highestBid - a.highestBid)
+      .slice(0, 6)
+
+    // Recent transactions summary
+    const recentTransactions = txns.slice(0, 5).map(t => ({
+      id: t._id,
+      materialName: t.material?.name || 'Scrap Lot',
+      category: t.material?.category || 'General',
+      buyerName: t.buyer?.businessName || t.buyer?.companyName || t.buyer?.name || 'Verified Buyer',
+      totalAmount: t.reconciled?.sellerPayout ?? (t.sellerPayout || t.finalAmount || t.totalAmount || 0),
+      paymentStatus: t.reconciled?.paymentStatusNormalized || t.paymentStatus,
+      weighmentStatus: t.reconciled?.isWeightConfirmed ? 'verified' : (t.reconciled?.isWeightSubmitted ? 'pending_buyer' : 'pending'),
+      date: t.completedAt || t.paidAt || t.createdAt
+    }))
+
+    // Payment Health breakdown
+    const paymentHealth = {
+      advancePaidCount: txns.filter(t => t.reconciled?.isAdvancePaidVerified).length,
+      fullyCompletedCount: completedSellerTxns.length,
+      pendingBalanceCount: txns.filter(t => t.reconciled && !t.reconciled.isCompleted && !['CANCELLED', 'DISPUTED'].includes(t.reconciled.unifiedStatus)).length,
+      disputedCount: txns.filter(t => t.reconciled?.isWeightDisputed || t.reconciled?.unifiedStatus === 'PAYMENT_FAILED').length,
+    }
+
+    res.json({
+      totalListings,
+      activeListings,
+      completedListings,
+      totalBidsReceived,
+      totalRevenue,
+      totalWeightTraded,
+      avgSellingPrice,
+      clearanceRate,
+      monthlySales,
+      demandByCategory,
+      topLots,
+      recentTransactions,
+      paymentHealth
+    })
   } catch (err) {
     res.status(500).json({ message: err.message })
   }
 })
 
 // POST /api/seller/materials — create with image upload
-router.post('/materials', uploadMaterialImages, async (req, res) => {
+router.post('/materials', requireVerified, uploadMaterialImages, async (req, res) => {
   try {
     const {
       name, category, materialType, grade, description, specifications,

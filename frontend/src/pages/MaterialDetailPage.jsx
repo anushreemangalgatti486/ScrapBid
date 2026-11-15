@@ -7,10 +7,11 @@ import Footer from '../components/common/Footer'
 import { useRealtimeAuction } from '../hooks/useRealtimeAuction'
 import {
   Clock, Package, MapPin, CheckCircle2, ArrowLeft,
-  ChevronLeft, ChevronRight, TrendingUp, Scale, Gavel, User
+  ChevronLeft, ChevronRight, TrendingUp, Scale, Gavel, User, AlertTriangle
 } from 'lucide-react'
 import { formatDistanceToNow, format } from 'date-fns'
 import toast from 'react-hot-toast'
+import { getImageUrl } from '../utils/imageUrl'
 import './MaterialDetailPage.css'
 
 function Countdown({ endTime }) {
@@ -43,6 +44,7 @@ export default function MaterialDetailPage() {
   const [placing,    setPlacing]   = useState(false)
   const [accepting,  setAccepting] = useState(false)
   const [imgIdx,     setImgIdx]    = useState(0)
+  const [mainImgError, setMainImgError] = useState(false)
 
   const fetchMaterial = useCallback(async () => {
     try {
@@ -54,7 +56,7 @@ export default function MaterialDetailPage() {
       setBids(bidRes.data.bids || [])
     } catch {
       toast.error('Material not found')
-      navigate('/buyer/explore')
+      navigate(user?.role === 'seller' ? '/seller/materials' : user?.role === 'admin' ? '/admin/listings' : '/buyer/explore')
     } finally {
       setLoading(false)
     }
@@ -111,7 +113,17 @@ export default function MaterialDetailPage() {
   }
 
   const handleSellerAcceptBid = async () => {
-    if (!window.confirm(`Accept highest bid of ₹${material.currentHighestBid?.toLocaleString()}/${material.unit} and finalize the sale? This will close the auction and create a transaction.`)) return
+    const highestBid = material.currentHighestBid
+    const minReserve = material.minAcceptablePrice
+    const isBelow = Boolean(minReserve && highestBid && Number(highestBid) < Number(minReserve))
+
+    let confirmMsg = `Accept highest bid of ₹${highestBid?.toLocaleString()}/${material.unit} and finalize the sale? This will close the auction and create a transaction.`
+
+    if (isBelow) {
+      confirmMsg = `⚠️ WARNING: This highest bid (₹${highestBid?.toLocaleString()}/${material.unit}) is BELOW your set Minimum Acceptable Price (₹${minReserve?.toLocaleString()}/${material.unit}).\n\nAre you sure you want to accept this lower price and finalize the sale?`
+    }
+
+    if (!window.confirm(confirmMsg)) return
     setAccepting(true)
     try {
       await materialsAPI.acceptBid(material._id)
@@ -160,7 +172,9 @@ export default function MaterialDetailPage() {
       <div className="detail-container container">
         {/* Breadcrumb */}
         <div className="detail-breadcrumb">
-          <Link to="/buyer/explore"><ArrowLeft size={14} /> Back to materials</Link>
+          <Link to={user?.role === 'seller' ? '/seller/bids' : user?.role === 'admin' ? '/admin/listings' : '/buyer/explore'}>
+            <ArrowLeft size={14} /> {user?.role === 'seller' ? 'Back to Live Bids' : 'Back to materials'}
+          </Link>
           <span>/</span>
           <span>{material.category}</span>
           <span>/</span>
@@ -172,8 +186,13 @@ export default function MaterialDetailPage() {
           {/* LEFT — Images */}
           <div className="detail-images">
             <div className="main-image-wrap">
-              {images.length > 0 ? (
-                <img src={images[imgIdx]} alt={material.name} className="main-image" />
+              {images.length > 0 && !mainImgError ? (
+                <img
+                  src={getImageUrl(images[imgIdx])}
+                  alt={material.name}
+                  className="main-image"
+                  onError={() => setMainImgError(true)}
+                />
               ) : (
                 <div className="main-image-placeholder">
                   <Package size={48} />
@@ -182,10 +201,10 @@ export default function MaterialDetailPage() {
               )}
               {images.length > 1 && (
                 <>
-                  <button className="img-nav prev" onClick={() => setImgIdx(i => (i - 1 + images.length) % images.length)}>
+                  <button className="img-nav prev" onClick={() => { setMainImgError(false); setImgIdx(i => (i - 1 + images.length) % images.length) }}>
                     <ChevronLeft size={18} />
                   </button>
-                  <button className="img-nav next" onClick={() => setImgIdx(i => (i + 1) % images.length)}>
+                  <button className="img-nav next" onClick={() => { setMainImgError(false); setImgIdx(i => (i + 1) % images.length) }}>
                     <ChevronRight size={18} />
                   </button>
                 </>
@@ -197,9 +216,9 @@ export default function MaterialDetailPage() {
                   <button
                     key={i}
                     className={`thumbnail ${i === imgIdx ? 'active' : ''}`}
-                    onClick={() => setImgIdx(i)}
+                    onClick={() => { setMainImgError(false); setImgIdx(i) }}
                   >
-                    <img src={img} alt={`thumb-${i}`} />
+                    <img src={getImageUrl(img)} alt={`thumb-${i}`} onError={(e) => { e.currentTarget.style.display = 'none' }} />
                   </button>
                 ))}
               </div>
@@ -276,14 +295,36 @@ export default function MaterialDetailPage() {
                 </p>
                 {isActive ? (
                   material.currentHighestBid ? (
-                    <button
-                      className="btn btn-primary"
-                      style={{ width: '100%' }}
-                      onClick={handleSellerAcceptBid}
-                      disabled={accepting}
-                    >
-                      {accepting ? 'Accepting Bid...' : <><CheckCircle2 size={16} /> Accept Highest Bid (₹{material.currentHighestBid?.toLocaleString()}/{material.unit})</>}
-                    </button>
+                    <>
+                      {material.minAcceptablePrice && Number(material.currentHighestBid) < Number(material.minAcceptablePrice) && (
+                        <div style={{
+                          background: '#fffbeb',
+                          border: '1px solid #fcd34d',
+                          borderRadius: '8px',
+                          padding: '10px 12px',
+                          marginBottom: 12,
+                          fontSize: '0.85rem',
+                          color: '#92400e',
+                          display: 'flex',
+                          alignItems: 'flex-start',
+                          gap: 8,
+                          lineHeight: 1.4
+                        }}>
+                          <AlertTriangle size={18} style={{ color: '#d97706', flexShrink: 0, marginTop: 2 }} />
+                          <div>
+                            <strong>Below Reserve Notice:</strong> The current bid (₹{material.currentHighestBid?.toLocaleString()}/{material.unit}) is less than your private minimum acceptable price (₹{material.minAcceptablePrice?.toLocaleString()}/{material.unit}). You can still accept it if you choose to sell now.
+                          </div>
+                        </div>
+                      )}
+                      <button
+                        className="btn btn-primary"
+                        style={{ width: '100%' }}
+                        onClick={handleSellerAcceptBid}
+                        disabled={accepting}
+                      >
+                        {accepting ? 'Accepting Bid...' : <><CheckCircle2 size={16} /> Accept Highest Bid (₹{material.currentHighestBid?.toLocaleString()}/{material.unit})</>}
+                      </button>
+                    </>
                   ) : (
                     <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>
                       ● Live Auction: Waiting for buyers to place bids.

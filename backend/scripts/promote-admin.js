@@ -31,7 +31,7 @@ async function promoteAdmin() {
   const email = (cliArgs.email || '').trim().toLowerCase()
 
   console.log('\n' + '='.repeat(60))
-  console.log('  ScrapBazaar — Promote User to Admin')
+  console.log('  ScrapBid — Promote User to Admin')
   console.log('='.repeat(60) + '\n')
 
   if (!email) {
@@ -40,7 +40,7 @@ async function promoteAdmin() {
     process.exit(1)
   }
 
-  const mongoUri = process.env.MONGODB_URI || 'mongodb://localhost:27017/scrapbazaar'
+  const mongoUri = process.env.MONGODB_URI || 'mongodb://localhost:27017/scrapbid'
   console.log('📊 Connecting to database...')
 
   try {

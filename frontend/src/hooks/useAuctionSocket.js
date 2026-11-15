@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { io } from 'socket.io-client'
+import { getStoredToken } from '../utils/token'
 
 const SOCKET_URL = import.meta.env.VITE_API_URL
   ? import.meta.env.VITE_API_URL.replace('/api', '')
@@ -22,8 +23,8 @@ export default function useAuctionSocket(materialId, { onBidNew, onAuctionClose 
   useEffect(() => {
     if (!materialId) return
 
-    // Read token from localStorage — same source the axios instance uses
-    const token = localStorage.getItem('sb_token')
+    // Read token from tab-isolated session storage
+    const token = getStoredToken()
 
     const socket = io(SOCKET_URL, {
       transports: ['websocket', 'polling'],

@@ -11,7 +11,7 @@ const envPath = path.join(__dirname, 'backend', '.env')
 
 const rl = readline.createInterface({ input: process.stdin, output: process.stdout })
 
-console.log('\n  ScrapBazaar — MongoDB Atlas Setup')
+console.log('\n  ScrapBid — MongoDB Atlas Setup')
 console.log('  ==================================')
 console.log('\n  Get your free Atlas URI at: https://www.mongodb.com/atlas/database')
 console.log('  (Sign up → Create M0 free cluster → Connect → Drivers → Copy URI)\n')

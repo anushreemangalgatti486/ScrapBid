@@ -1,9 +1,9 @@
-import React from 'react'
-import { Routes, Route, Navigate, useNavigate } from 'react-router-dom'
+import React, { useState, useEffect } from 'react'
+import { Routes, Route, Navigate } from 'react-router-dom'
 import DashboardLayout from '../../components/common/DashboardLayout'
 import {
   LayoutDashboard, Users, ShieldCheck, Package,
-  Gavel, CreditCard
+  Gavel, CreditCard, BarChart3, Settings, Bell, User
 } from 'lucide-react'
 import AdminOverview      from '../../components/admin/AdminOverview'
 import AdminUsers         from '../../components/admin/AdminUsers'
@@ -11,45 +11,57 @@ import AdminVerifications from '../../components/admin/AdminVerifications'
 import AdminListings      from '../../components/admin/AdminListings'
 import AdminAuctions      from '../../components/admin/AdminAuctions'
 import AdminTransactions  from '../../components/admin/AdminTransactions'
-
-const NAV_ITEMS = [
-  { to: '/admin/overview',      label: 'Overview',       icon: <LayoutDashboard size={18} />, exact: true },
-  { divider: true, label: 'Management' },
-  { to: '/admin/verifications', label: 'Verifications',  icon: <ShieldCheck size={18} /> },
-  { to: '/admin/users',         label: 'Users',          icon: <Users size={18} /> },
-  { to: '/admin/listings',      label: 'Listings',       icon: <Package size={18} /> },
-  { to: '/admin/auctions',      label: 'Auctions',       icon: <Gavel size={18} /> },
-  { to: '/admin/transactions',  label: 'Transactions',   icon: <CreditCard size={18} /> },
-]
-
-const TAB_ITEMS = [
-  { value: 'overview',       label: 'Overview',       icon: <LayoutDashboard size={14} /> },
-  { value: 'verifications',  label: 'Verifications',  icon: <ShieldCheck size={14} /> },
-  { value: 'users',          label: 'Users',          icon: <Users size={14} /> },
-  { value: 'listings',       label: 'Listings',       icon: <Package size={14} /> },
-  { value: 'auctions',       label: 'Auctions',       icon: <Gavel size={14} /> },
-  { value: 'transactions',   label: 'Transactions',   icon: <CreditCard size={14} /> },
-]
+import AdminReports       from '../../components/admin/AdminReports'
+import AdminSettings      from '../../components/admin/AdminSettings'
+import AdminNotifications from '../../components/admin/AdminNotifications'
+import AdminProfile       from '../../components/admin/AdminProfile'
+import { adminAPI } from '../../services/api'
+import { useAuth } from '../../context/AuthContext'
 
 export default function AdminDashboard() {
-  const [pageTitle, setPageTitle] = React.useState('Admin Dashboard')
-  const navigate = useNavigate()
+  const [pageTitle, setPageTitle] = useState('Admin Dashboard')
+  const [pendingKYCCount, setPendingKYCCount] = useState(0)
+  const { unreadCount } = useAuth()
+
+  useEffect(() => {
+    adminAPI.getStats()
+      .then(res => {
+        if (res.data?.pendingVerifications != null) {
+          setPendingKYCCount(res.data.pendingVerifications)
+        }
+      })
+      .catch(() => {})
+  }, [])
+
+  const navItems = [
+    { to: '/admin/overview',      label: 'Dashboard',             icon: <LayoutDashboard size={18} />, exact: true },
+    { to: '/admin/verifications', label: 'Business Verification', icon: <ShieldCheck size={18} />, badge: pendingKYCCount },
+    { to: '/admin/users',         label: 'Users',                 icon: <Users size={18} /> },
+    { to: '/admin/listings',      label: 'Listings',              icon: <Package size={18} /> },
+    { to: '/admin/auctions',      label: 'Auctions',              icon: <Gavel size={18} /> },
+    { to: '/admin/transactions',  label: 'Transactions',          icon: <CreditCard size={18} /> },
+    { to: '/admin/reports',       label: 'Reports',               icon: <BarChart3 size={18} /> },
+    { to: '/admin/settings',      label: 'Settings',              icon: <Settings size={18} /> },
+  ]
 
   return (
     <DashboardLayout
-      navItems={NAV_ITEMS}
+      navItems={navItems}
       title={pageTitle}
-      tabItems={TAB_ITEMS}
-      onTabChange={(value) => navigate(`/admin/${value}`)}
+      variant="admin"
     >
       <Routes>
         <Route index                element={<Navigate to="overview" replace />} />
         <Route path="overview"      element={<AdminOverview      setTitle={setPageTitle} />} />
-        <Route path="users"         element={<AdminUsers         setTitle={setPageTitle} />} />
         <Route path="verifications" element={<AdminVerifications setTitle={setPageTitle} />} />
+        <Route path="users"         element={<AdminUsers         setTitle={setPageTitle} />} />
         <Route path="listings"      element={<AdminListings      setTitle={setPageTitle} />} />
         <Route path="auctions"      element={<AdminAuctions      setTitle={setPageTitle} />} />
         <Route path="transactions"  element={<AdminTransactions  setTitle={setPageTitle} />} />
+        <Route path="reports"       element={<AdminReports       setTitle={setPageTitle} />} />
+        <Route path="settings"      element={<AdminSettings      setTitle={setPageTitle} />} />
+        <Route path="notifications" element={<AdminNotifications setTitle={setPageTitle} />} />
+        <Route path="profile"       element={<AdminProfile       setTitle={setPageTitle} />} />
         <Route path="*"             element={<Navigate to="overview" replace />} />
       </Routes>
     </DashboardLayout>

@@ -1,7 +1,7 @@
 {
-  "name": "scrapbazaar-backend",
+  "name": "scrapbid-backend",
   "version": "1.0.0",
-  "description": "ScrapBazaar B2B Scrap Marketplace Backend API",
+  "description": "ScrapBid B2B Scrap Marketplace Backend API",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

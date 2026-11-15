@@ -2,6 +2,7 @@ import React from 'react'
 import { Link } from 'react-router-dom'
 import Navbar from '../components/common/Navbar'
 import Footer from '../components/common/Footer'
+import AnimatedText from '../components/ui/animated-text'
 import {
   Upload, TrendingUp, ShieldCheck, FileCheck,
   Bell, BarChart3, CheckCircle2, ArrowRight,
@@ -39,8 +40,14 @@ export default function SellersPage() {
           <div className="info-hero-badge sellers-badge">
             <Factory size={14} /> For Scrap Sellers
           </div>
-          <h1>Get the Best Price for Every Kilo.</h1>
-          <p>Stop depending on a single local dealer. List your scrap on ScrapBazaar and let hundreds of verified buyers compete for your material.</p>
+          <AnimatedText
+            text="Get the Best Price for Every Kilo."
+            className="text-3xl sm:text-4xl md:text-5xl font-extrabold text-white mb-4 tracking-tight leading-tight"
+            animationType="words"
+            duration={0.6}
+            staggerDelay={0.06}
+          />
+          <p>Stop depending on a single local dealer. List your scrap on ScrapBid and let hundreds of verified buyers compete for your material.</p>
           <div className="info-hero-ctas">
             <Link to="/auth/register?role=seller" className="btn btn-primary btn-xl">
               Register as Seller <ArrowRight size={18} />
@@ -56,7 +63,7 @@ export default function SellersPage() {
       <section className="section-pad">
         <div className="container">
           <div className="section-header">
-            <div className="section-tag"><Award size={14} /> Why Sell on ScrapBazaar</div>
+            <div className="section-tag"><Award size={14} /> Why Sell on ScrapBid</div>
             <h2 className="section-title">Everything a Scrap Seller Needs</h2>
             <p className="section-subtitle">Built to maximize your scrap value while making the entire process simple, transparent and secure.</p>
           </div>
@@ -143,7 +150,7 @@ export default function SellersPage() {
           <div className="section-header">
             <div className="section-tag sellers-tag"><ShieldCheck size={14} /> Bidder Privacy</div>
             <h2 className="section-title">Fair & Transparent Auction Rules</h2>
-            <p className="section-subtitle">ScrapBazaar enforces strict auction rules to ensure fair competition and data privacy.</p>
+            <p className="section-subtitle">ScrapBid enforces strict auction rules to ensure fair competition and data privacy.</p>
           </div>
           <div className="grid-2" style={{ maxWidth: 800, margin: '0 auto' }}>
             {[
@@ -171,7 +178,7 @@ export default function SellersPage() {
         <div className="container info-cta-inner">
           <div>
             <h2>Ready to Sell Smarter?</h2>
-            <p>Join hundreds of verified sellers already maximizing their scrap value on ScrapBazaar.</p>
+            <p>Join hundreds of verified sellers already maximizing their scrap value on ScrapBid.</p>
           </div>
           <div className="info-cta-actions">
             <Link to="/auth/register?role=seller" className="btn btn-primary btn-xl">

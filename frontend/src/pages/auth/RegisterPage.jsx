@@ -1,8 +1,8 @@
 import React, { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
-import { Eye, EyeOff, Users, Truck, ArrowLeft, CheckCircle2 } from 'lucide-react'
-import GoogleAuthButton from '../../components/common/GoogleAuthButton'
+import { Eye, EyeOff, Users, Truck, ArrowLeft, CheckCircle2, ShieldCheck } from 'lucide-react'
+import AnimatedText from '../../components/ui/animated-text'
 import toast from 'react-hot-toast'
 import './AuthPages.css'
 
@@ -39,69 +39,158 @@ export default function RegisterPage() {
 
   return (
     <div className="auth-page">
+      {/* ── LEFT PANEL: Premium ScrapBid Branding ── */}
       <div className="auth-left">
-        <Link to="/" className="auth-back-link"><ArrowLeft size={16} /> Back to Home</Link>
+        <div className="auth-left-glow-1" aria-hidden="true" />
+        <div className="auth-left-glow-2" aria-hidden="true" />
+
+        <Link to="/" className="auth-back-link">
+          <ArrowLeft size={15} /> Back to Home
+        </Link>
+
         <div className="auth-brand">
-          <div className="logo-mark" style={{ width: 52, height: 52, fontSize: '1rem' }}>SB</div>
+          <div className="auth-logo-badge">
+            <span className="auth-logo-symbol">SB</span>
+          </div>
           <div>
-            <div className="logo-name">ScrapBazaar</div>
+            <div className="logo-name">ScrapBid</div>
             <div className="logo-tagline">B2B Scrap Marketplace</div>
           </div>
         </div>
+
         <div className="auth-hero-text">
-          <h2>Join India's fastest-growing B2B scrap trading network.</h2>
-          <p>Register your business today and start trading with hundreds of verified buyers and sellers.</p>
+          <div className="auth-hero-tag">
+            <ShieldCheck size={14} /> Official Registration Portal
+          </div>
+          <AnimatedText
+            text="Join India's Fastest-Growing B2B Scrap Trading Network."
+            className="text-2xl lg:text-3xl font-extrabold text-white leading-tight mb-3"
+            animationType="words"
+            staggerDelay={0.05}
+            duration={0.6}
+          />
+          <p>Register your verified business today and trade with hundreds of KYC-approved buyers and sellers across India.</p>
         </div>
+
         <div className="auth-features">
-          <div className="auth-feature"><CheckCircle2 size={16} /> Free registration</div>
-          <div className="auth-feature"><CheckCircle2 size={16} /> Verified in 24–48 hours</div>
-          <div className="auth-feature"><CheckCircle2 size={16} /> No hidden fees</div>
+          <div className="auth-feature">
+            <CheckCircle2 size={18} />
+            <span><b>100% Free Registration</b> — Zero onboarding charges</span>
+          </div>
+          <div className="auth-feature">
+            <CheckCircle2 size={18} />
+            <span><b>Verified within 24–48 Hours</b> — Rapid KYC review</span>
+          </div>
+          <div className="auth-feature">
+            <CheckCircle2 size={18} />
+            <span><b>Transparent Live Bidding</b> — Zero hidden brokerage</span>
+          </div>
+          <div className="auth-feature">
+            <CheckCircle2 size={18} />
+            <span><b>Digital Weighment &amp; Invoices</b> — Complete audit trail</span>
+          </div>
+        </div>
+
+        {/* Floating Trust Card */}
+        <div className="auth-left-trust-card">
+          <div className="trust-card-stat">
+            <span className="stat-num">500+</span>
+            <span className="stat-desc">Verified Businesses</span>
+          </div>
+          <div className="trust-card-divider" />
+          <div className="trust-card-stat">
+            <span className="stat-num">₹50 Cr+</span>
+            <span className="stat-desc">Auction Volume</span>
+          </div>
         </div>
       </div>
 
+      {/* ── RIGHT PANEL: Clean Form Card ── */}
       <div className="auth-right">
         <div className="auth-card">
+          <Link to="/" className="auth-mobile-back">
+            <ArrowLeft size={14} /> Back to Home
+          </Link>
           <h2 className="auth-title">Create Account</h2>
-          <p className="auth-subtitle">Register your business to get started.</p>
+          <p className="auth-subtitle">Register your business to begin trading on ScrapBid.</p>
 
-          {/* Role selector */}
+          {/* Role selector tabs */}
           <div className="role-selector">
-            <button type="button" className={`role-btn buyer-role-btn ${role === 'buyer' ? 'active' : ''}`} onClick={() => setRole('buyer')}>
-              <Users size={20} /> <span>Register as Buyer</span>
+            <button
+              type="button"
+              className={`role-btn buyer-role-btn ${role === 'buyer' ? 'active' : ''}`}
+              onClick={() => setRole('buyer')}
+            >
+              <Users size={18} /> <span>Register as Buyer</span>
             </button>
-            <button type="button" className={`role-btn seller-role-btn ${role === 'seller' ? 'active' : ''}`} onClick={() => setRole('seller')}>
-              <Truck size={20} /> <span>Register as Seller</span>
+            <button
+              type="button"
+              className={`role-btn seller-role-btn ${role === 'seller' ? 'active' : ''}`}
+              onClick={() => setRole('seller')}
+            >
+              <Truck size={18} /> <span>Register as Seller</span>
             </button>
           </div>
 
-          <GoogleAuthButton role={role} disabled={loading} />
-          <div className="auth-divider" style={{ marginBottom: 16 }}><span>or register with email</span></div>
-
           <form onSubmit={handleSubmit} className="auth-form">
-            <div className="grid-2" style={{ gap: 12 }}>
+            {/* Perfectly sized side-by-side row: Full Name & Phone Number */}
+            <div className="form-row-2">
               <div className="form-group">
                 <label className="form-label">Full Name</label>
-                <input className="form-input" placeholder="Your full name" value={form.name} onChange={set('name')} required />
+                <input
+                  className="form-input"
+                  placeholder="Your full name"
+                  value={form.name}
+                  onChange={set('name')}
+                  required
+                />
               </div>
               <div className="form-group">
                 <label className="form-label">Phone Number</label>
-                <input className="form-input" type="tel" placeholder="+91 98765 43210" value={form.phone} onChange={set('phone')} required />
+                <input
+                  className="form-input"
+                  type="tel"
+                  placeholder="+91 98765 43210"
+                  value={form.phone}
+                  onChange={set('phone')}
+                  required
+                />
               </div>
             </div>
 
             <div className="form-group">
               <label className="form-label">Email Address</label>
-              <input className="form-input" type="email" placeholder="you@company.com" value={form.email} onChange={set('email')} required autoComplete="email" />
+              <input
+                className="form-input"
+                type="email"
+                placeholder="you@company.com"
+                value={form.email}
+                onChange={set('email')}
+                required
+                autoComplete="email"
+              />
             </div>
 
-            <div className="grid-2" style={{ gap: 12 }}>
+            {/* Perfectly sized side-by-side row: Business Name & Business Type */}
+            <div className="form-row-2">
               <div className="form-group">
                 <label className="form-label">Business Name</label>
-                <input className="form-input" placeholder="Your company name" value={form.businessName} onChange={set('businessName')} required />
+                <input
+                  className="form-input"
+                  placeholder="Your company name"
+                  value={form.businessName}
+                  onChange={set('businessName')}
+                  required
+                />
               </div>
               <div className="form-group">
                 <label className="form-label">Business Type</label>
-                <select className="form-input" value={form.businessType} onChange={set('businessType')} required>
+                <select
+                  className="form-input"
+                  value={form.businessType}
+                  onChange={set('businessType')}
+                  required
+                >
                   <option value="">Select type</option>
                   <option value="proprietorship">Proprietorship</option>
                   <option value="partnership">Partnership</option>
@@ -126,7 +215,12 @@ export default function RegisterPage() {
                   minLength={8}
                   autoComplete="new-password"
                 />
-                <button type="button" className="input-icon-btn" onClick={() => setShowPwd(s => !s)}>
+                <button
+                  type="button"
+                  className="input-icon-btn"
+                  onClick={() => setShowPwd(s => !s)}
+                  aria-label={showPwd ? "Hide password" : "Show password"}
+                >
                   {showPwd ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
               </div>
@@ -134,14 +228,22 @@ export default function RegisterPage() {
 
             <div className="form-group">
               <label className="form-label">Confirm Password</label>
-              <input className="form-input" type="password" placeholder="Repeat your password" value={form.confirmPassword} onChange={set('confirmPassword')} required autoComplete="new-password" />
+              <input
+                className="form-input"
+                type="password"
+                placeholder="Repeat your password"
+                value={form.confirmPassword}
+                onChange={set('confirmPassword')}
+                required
+                autoComplete="new-password"
+              />
             </div>
 
             <p className="form-hint">
-              By registering you agree to our <a href="#" className="auth-link">Terms of Service</a> and <a href="#" className="auth-link">Privacy Policy</a>.
+              By registering you agree to ScrapBid's <a href="#" className="auth-link">Terms of Service</a> and <a href="#" className="auth-link">Privacy Policy</a>.
             </p>
 
-            <button type="submit" className="btn btn-primary w-full btn-lg" disabled={loading}>
+            <button type="submit" className="btn btn-primary w-full auth-submit-btn" disabled={loading}>
               {loading ? <><div className="spinner" /> Creating account...</> : `Create ${role === 'buyer' ? 'Buyer' : 'Seller'} Account`}
             </button>
           </form>

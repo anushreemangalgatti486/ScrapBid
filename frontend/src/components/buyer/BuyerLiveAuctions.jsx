@@ -4,11 +4,59 @@ import { Zap, Clock, Package, RefreshCw } from 'lucide-react'
 import { io } from 'socket.io-client'
 import { materialsAPI } from '../../services/api'
 import { formatDistanceToNow } from 'date-fns'
+import { getImageUrl } from '../../utils/imageUrl'
 import './BuyerComponents.css'
 
 const SOCKET_URL = import.meta.env.VITE_API_URL
   ? import.meta.env.VITE_API_URL.replace('/api', '')
   : 'http://localhost:5002'
+
+function LiveAuctionCardItem({ m }) {
+  const [imgErr, setImgErr] = useState(false)
+  const resolved = !imgErr && m.images?.[0] ? getImageUrl(m.images[0]) : null
+
+  return (
+    <Link to={`/materials/${m._id}`} className="material-card">
+      <div className="mat-img-wrap">
+        {resolved ? (
+          <img
+            src={resolved}
+            alt={m.name}
+            className="mat-img"
+            loading="lazy"
+            onError={() => setImgErr(true)}
+          />
+        ) : (
+          <div className="mat-img-placeholder"><Package size={32} /></div>
+        )}
+        <div className="mat-status-badge">
+          <span className="badge badge-green">● Live</span>
+        </div>
+      </div>
+      <div className="mat-body">
+        <div className="mat-category">{m.category}</div>
+        <h4 className="mat-name">{m.name}</h4>
+        <div className="mat-prices">
+          <div className="mat-price-row">
+            <span className="mat-price-label">Current Bid</span>
+            <span className="mat-price highlight">
+              ₹{m.currentHighestBid?.toLocaleString() || m.startingPrice?.toLocaleString()}
+            </span>
+          </div>
+          <div className="mat-price-row">
+            <span className="mat-price-label">{m.bidsCount || 0} bids</span>
+          </div>
+        </div>
+        <div className="mat-countdown">
+          <Clock size={13} />
+          {m.auction?.endTime
+            ? formatDistanceToNow(new Date(m.auction.endTime), { addSuffix: false })
+            : '—'} remaining
+        </div>
+      </div>
+    </Link>
+  )
+}
 
 export default function BuyerLiveAuctions({ setTitle }) {
   useEffect(() => setTitle('Live Auctions'), [])
@@ -123,37 +171,7 @@ export default function BuyerLiveAuctions({ setTitle }) {
       ) : (
         <div className="materials-grid">
           {items.map(m => (
-            <Link key={m._id} to={`/materials/${m._id}`} className="material-card">
-              <div className="mat-img-wrap">
-                {m.images?.[0]
-                  ? <img src={m.images[0]} alt={m.name} className="mat-img" />
-                  : <div className="mat-img-placeholder"><Package size={32} /></div>}
-                <div className="mat-status-badge">
-                  <span className="badge badge-green">● Live</span>
-                </div>
-              </div>
-              <div className="mat-body">
-                <div className="mat-category">{m.category}</div>
-                <h4 className="mat-name">{m.name}</h4>
-                <div className="mat-prices">
-                  <div className="mat-price-row">
-                    <span className="mat-price-label">Current Bid</span>
-                    <span className="mat-price highlight">
-                      ₹{m.currentHighestBid?.toLocaleString() || m.startingPrice?.toLocaleString()}
-                    </span>
-                  </div>
-                  <div className="mat-price-row">
-                    <span className="mat-price-label">{m.bidsCount || 0} bids</span>
-                  </div>
-                </div>
-                <div className="mat-countdown">
-                  <Clock size={13} />
-                  {m.auction?.endTime
-                    ? formatDistanceToNow(new Date(m.auction.endTime), { addSuffix: false })
-                    : '—'} remaining
-                </div>
-              </div>
-            </Link>
+            <LiveAuctionCardItem key={m._id} m={m} />
           ))}
         </div>
       )}

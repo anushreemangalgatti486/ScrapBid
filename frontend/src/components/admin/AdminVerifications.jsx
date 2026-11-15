@@ -3,6 +3,7 @@ import { adminAPI } from '../../services/api'
 import { CheckCircle2, XCircle, Eye, ShieldCheck } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { format } from 'date-fns'
+import { getImageUrl } from '../../utils/imageUrl'
 
 export default function AdminVerifications({ setTitle }) {
   useEffect(() => setTitle('Business Verifications'), [])
@@ -27,8 +28,11 @@ export default function AdminVerifications({ setTitle }) {
       await adminAPI.approve(id)
       toast.success('Business verified and approved!')
       fetch()
-    } catch { toast.error('Failed to approve') }
-    finally { setProcessing(null) }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to approve')
+    } finally {
+      setProcessing(null)
+    }
   }
 
   const handleReject = async () => {
@@ -40,8 +44,11 @@ export default function AdminVerifications({ setTitle }) {
       setRejectTarget(null)
       setRejectReason('')
       fetch()
-    } catch { toast.error('Failed to reject') }
-    finally { setProcessing(null) }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to reject')
+    } finally {
+      setProcessing(null)
+    }
   }
 
   if (loading) return <div className="skeleton" style={{ height: 400, borderRadius: 'var(--radius-lg)' }} />
@@ -58,51 +65,56 @@ export default function AdminVerifications({ setTitle }) {
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          {verifications.map(v => (
-            <div key={v._id} className="card" style={{ padding: 24 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16, flexWrap: 'wrap' }}>
-                <div style={{ flex: 1 }}>
-                  <div style={{ display: 'flex', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
-                    <span className="badge badge-amber">⏳ Pending</span>
-                    <span className="badge badge-gray">{v.user?.role}</span>
+          {verifications.map(v => {
+            const targetId = v._id || v.user?._id
+            const docUrl = v.documentUrl ? (getImageUrl(v.documentUrl) || v.documentUrl) : null
+
+            return (
+              <div key={targetId} className="card" style={{ padding: 24 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16, flexWrap: 'wrap' }}>
+                  <div style={{ flex: 1 }}>
+                    <div style={{ display: 'flex', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
+                      <span className="badge badge-amber">⏳ Pending</span>
+                      <span className="badge badge-gray">{v.user?.role}</span>
+                    </div>
+                    <h3 style={{ marginBottom: 4 }}>{v.businessName}</h3>
+                    <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)', marginBottom: 8 }}>
+                      {v.authorizedPerson} · {v.user?.email} · {v.user?.phone}
+                    </p>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, fontSize: '0.85rem' }}>
+                      <span><strong>Type:</strong> {v.businessType}</span>
+                      <span><strong>GSTIN:</strong> {v.gstin || '—'}</span>
+                      <span><strong>Reg. No.:</strong> {v.businessRegNo || '—'}</span>
+                      <span><strong>City:</strong> {v.city}, {v.state}</span>
+                      <span><strong>Submitted:</strong> {v.createdAt ? format(new Date(v.createdAt), 'dd MMM yyyy') : '—'}</span>
+                    </div>
+                    {docUrl && (
+                      <a href={docUrl} target="_blank" rel="noreferrer" className="btn btn-ghost btn-sm" style={{ marginTop: 12 }}>
+                        <Eye size={13} /> View Document
+                      </a>
+                    )}
                   </div>
-                  <h3 style={{ marginBottom: 4 }}>{v.businessName}</h3>
-                  <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)', marginBottom: 8 }}>
-                    {v.authorizedPerson} · {v.user?.email} · {v.user?.phone}
-                  </p>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, fontSize: '0.85rem' }}>
-                    <span><strong>Type:</strong> {v.businessType}</span>
-                    <span><strong>GSTIN:</strong> {v.gstin || '—'}</span>
-                    <span><strong>Reg. No.:</strong> {v.businessRegNo || '—'}</span>
-                    <span><strong>City:</strong> {v.city}, {v.state}</span>
-                    <span><strong>Submitted:</strong> {v.createdAt ? format(new Date(v.createdAt), 'dd MMM yyyy') : '—'}</span>
+                  <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
+                    <button
+                      className="btn btn-primary btn-sm"
+                      disabled={!!processing}
+                      onClick={() => handleApprove(targetId)}
+                    >
+                      {processing === targetId + '_approve' ? <div className="spinner" /> : <CheckCircle2 size={14} />}
+                      Approve
+                    </button>
+                    <button
+                      className="btn btn-danger btn-sm"
+                      disabled={!!processing}
+                      onClick={() => setRejectTarget(targetId)}
+                    >
+                      <XCircle size={14} /> Reject
+                    </button>
                   </div>
-                  {v.documentUrl && (
-                    <a href={v.documentUrl} target="_blank" rel="noreferrer" className="btn btn-ghost btn-sm" style={{ marginTop: 12 }}>
-                      <Eye size={13} /> View Document
-                    </a>
-                  )}
-                </div>
-                <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
-                  <button
-                    className="btn btn-primary btn-sm"
-                    disabled={!!processing}
-                    onClick={() => handleApprove(v._id)}
-                  >
-                    {processing === v._id + '_approve' ? <div className="spinner" /> : <CheckCircle2 size={14} />}
-                    Approve
-                  </button>
-                  <button
-                    className="btn btn-danger btn-sm"
-                    disabled={!!processing}
-                    onClick={() => setRejectTarget(v._id)}
-                  >
-                    <XCircle size={14} /> Reject
-                  </button>
                 </div>
               </div>
-            </div>
-          ))}
+            )
+          })}
         </div>
       )}
 

@@ -49,10 +49,10 @@ async function createAdmin() {
   // Resolve email and password from CLI args or env vars
   const email    = (cliArgs.email    || process.env.ADMIN_EMAIL    || '').trim().toLowerCase()
   const password = cliArgs.password || process.env.ADMIN_PASSWORD || ''
-  const name     = process.env.ADMIN_NAME || 'ScrapBazaar Admin'
+  const name     = process.env.ADMIN_NAME || 'ScrapBid Admin'
 
   console.log('\n' + '='.repeat(60))
-  console.log('  ScrapBazaar — Admin Account Setup')
+  console.log('  ScrapBid — Admin Account Setup')
   console.log('='.repeat(60) + '\n')
 
   // Validate inputs
@@ -79,7 +79,7 @@ async function createAdmin() {
   }
 
   // Connect to database
-  const mongoUri = process.env.MONGODB_URI || 'mongodb://localhost:27017/scrapbazaar'
+  const mongoUri = process.env.MONGODB_URI || 'mongodb://localhost:27017/scrapbid'
   console.log(`📊 Connecting to database...`)
 
   try {

@@ -29,9 +29,9 @@ function GoogleIcon() {
 /**
  * Shared "Continue with Google" button for Login and Register pages.
  * Authenticates via Firebase Auth Google popup and exchanges the ID token
- * for a ScrapBazaar backend session JWT.
+ * for a ScrapBid backend session JWT.
  */
-export default function GoogleAuthButton({ role = 'buyer', disabled = false }) {
+export default function GoogleAuthButton({ role = 'buyer', disabled = false, highlight = false }) {
   const { loginWithGoogle } = useAuth()
   const navigate = useNavigate()
   const [loading, setLoading] = useState(false)
@@ -40,14 +40,28 @@ export default function GoogleAuthButton({ role = 'buyer', disabled = false }) {
     setLoading(true)
     try {
       const { user, isNewUser } = await loginWithGoogle(role)
-      if (isNewUser) {
-        toast.success('Account created with Google! Please complete your business verification.')
-        navigate('/auth/verify')
+
+      if (['seller', 'buyer'].includes(user.role)) {
+        const roleLabel = user.role === 'seller' ? 'Seller' : 'Buyer'
+        if (user.verificationStatus === 'approved') {
+          toast.success(`Welcome back, ${user.name?.split(' ')[0] || roleLabel}!`)
+          navigate(`/${user.role}/overview`)
+        } else if (user.verificationStatus === 'pending') {
+          toast(`Your ${user.role} verification is under review. Awaiting admin approval.`, { icon: '⏳' })
+          navigate('/auth/verify')
+        } else if (user.verificationStatus === 'rejected') {
+          toast.error('Your verification was rejected. Please review and update your details.')
+          navigate('/auth/verify')
+        } else {
+          toast.success(isNewUser ? `Account created with Google! Please complete your ${user.role} business verification.` : `Please enter your ${user.role} business details for verification.`)
+          navigate('/auth/verify')
+        }
+      } else if (user.role === 'admin') {
+      } else if (user.role === 'admin') {
+        toast.success(`Welcome back, Admin!`)
+        navigate('/admin/overview')
       } else {
-        toast.success(`Welcome back, ${user.name?.split(' ')[0] || 'User'}!`)
-        if (user.role === 'buyer') navigate('/buyer/overview')
-        else if (user.role === 'seller') navigate('/seller/overview')
-        else if (user.role === 'admin') navigate('/admin/overview')
+        navigate('/')
       }
     } catch (err) {
       const message = err.response?.data?.message || err.message || 'Google sign-in failed. Please try again.'
@@ -60,7 +74,7 @@ export default function GoogleAuthButton({ role = 'buyer', disabled = false }) {
   return (
     <button
       type="button"
-      className="btn-google"
+      className={`btn-google ${highlight ? 'btn-google-highlight' : ''}`}
       onClick={handleGoogleSignIn}
       disabled={disabled || loading}
     >

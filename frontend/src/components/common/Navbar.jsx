@@ -22,9 +22,14 @@ export default function Navbar() {
   const loginRef = useRef(null)
   const userRef  = useRef(null)
 
+  const isHome = location.pathname === '/'
+
   useEffect(() => {
-    const handleScroll = () => setScrolled(window.scrollY > 20)
-    window.addEventListener('scroll', handleScroll)
+    const handleScroll = () => {
+      setScrolled(window.scrollY > 40)
+    }
+    handleScroll()
+    window.addEventListener('scroll', handleScroll, { passive: true })
     return () => window.removeEventListener('scroll', handleScroll)
   }, [])
 
@@ -54,14 +59,16 @@ export default function Navbar() {
     return '/'
   }
 
+  const isHiddenOnTop = isHome && !scrolled && !mobileOpen
+
   return (
-    <header className={`navbar ${scrolled ? 'navbar-scrolled' : ''}`}>
+    <header className={`navbar ${scrolled ? 'navbar-scrolled' : ''} ${isHiddenOnTop ? 'navbar-hidden-top' : ''}`}>
       <div className="navbar-inner container">
         {/* Logo */}
         <Link to="/" className="navbar-logo">
           <div className="logo-mark">SB</div>
           <div className="logo-text">
-            <span className="logo-name">ScrapBazaar</span>
+            <span className="logo-name">ScrapBid</span>
             <span className="logo-tagline">B2B Marketplace</span>
           </div>
         </Link>

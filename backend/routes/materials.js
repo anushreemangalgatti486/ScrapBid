@@ -1,5 +1,6 @@
 const express   = require('express')
 const router    = express.Router()
+const jwt       = require('jsonwebtoken')
 const Material  = require('../models/Material')
 const { protect, restrictTo, requireVerified } = require('../middleware/auth')
 const { uploadMaterialImages, getFileUrl } = require('../middleware/upload')
@@ -47,13 +48,19 @@ router.get('/', async (req, res) => {
 // GET /api/materials/mine — seller's own listings
 router.get('/mine', protect, restrictTo('seller'), async (req, res) => {
   try {
-    const { sold, search } = req.query
+    const { sold, search, status } = req.query
     const query = { seller: req.user._id, isActive: true }
-    if (sold === 'true')  query['auction.status'] = 'closed'
-    if (sold === 'false') query['auction.status'] = { $ne: 'closed' }
+    if (status) {
+      query['auction.status'] = status
+    } else if (sold === 'true') {
+      query['auction.status'] = 'closed'
+    } else if (sold === 'false') {
+      query['auction.status'] = { $ne: 'closed' }
+    }
     if (search) query.name = { $regex: search, $options: 'i' }
 
-    const materials = await Material.find(query).select('-minAcceptablePrice').sort({ createdAt: -1 }).lean()
+    // Seller is permitted to see their own private reserve price
+    const materials = await Material.find(query).select('+minAcceptablePrice').sort({ createdAt: -1 }).lean()
     res.json({ materials })
   } catch (err) {
     res.status(500).json({ message: err.message })
@@ -76,11 +83,26 @@ router.get('/:id', async (req, res) => {
       }
     }
 
-    const safeMaterial = await Material
-      .findById(req.params.id)
-      .select('-minAcceptablePrice')
-      .populate('seller', safePopulate)
-      .lean()
+    // Check if requester is the owning seller (can see their own private reserve price)
+    let isOwner = false
+    try {
+      const authHeader = req.headers.authorization
+      if (authHeader?.startsWith('Bearer ')) {
+        const token = authHeader.split(' ')[1]
+        const decoded = jwt.verify(token, process.env.JWT_SECRET)
+        if (decoded?.id && (material.seller.toString() === decoded.id || material.seller?._id?.toString() === decoded.id)) {
+          isOwner = true
+        }
+      }
+    } catch (_) {}
+
+    const query = Material.findById(req.params.id).populate('seller', safePopulate)
+    if (isOwner) {
+      query.select('+minAcceptablePrice')
+    } else {
+      query.select('-minAcceptablePrice')
+    }
+    const safeMaterial = await query.lean()
 
     res.json({ material: safeMaterial })
   } catch (err) {
@@ -232,6 +254,10 @@ router.post('/:id/accept-bid', protect, restrictTo('seller', 'admin'), async (re
       return res.status(403).json({ message: 'Not authorized to accept bids for this material' })
     }
 
+    if (material.auction?.status === 'closed' || Boolean(material.auction?.winner)) {
+      return res.status(400).json({ message: 'The highest bid for this material has already been accepted and the auction is closed.' })
+    }
+
     if (material.auction?.status !== 'active') {
       return res.status(400).json({ message: 'Auction is not currently active' })
     }
@@ -251,33 +277,48 @@ router.post('/:id/accept-bid', protect, restrictTo('seller', 'admin'), async (re
     }
 
     const now = new Date()
+    const bidderId = winningBid.bidder?._id || winningBid.bidder
 
     material.auction.status = 'closed'
     material.auction.closedAt = now
-    material.auction.winner = winningBid.bidder._id
+    material.auction.winner = bidderId
     material.auction.winningBid = winningBid._id
     await material.save()
 
     await Bid.updateMany({ material: material._id, _id: { $ne: winningBid._id } }, { status: 'lost' })
     await Bid.findByIdAndUpdate(winningBid._id, { status: 'won' })
 
-    const totalAmount = winningBid.amount * material.quantity
+    const { getPlatformSettings } = require('../utils/transactionReconciler')
+    const settings = await getPlatformSettings()
+    const bidUnitRate = Number(winningBid.amount)
+    const qty = Number(material.quantity) || 1
+    const scrapTotal = Math.round(bidUnitRate * qty)
+
     const tx = await Transaction.create({
-      material:   material._id,
-      buyer:      winningBid.bidder._id,
-      seller:     material.seller,
-      winningBid: winningBid._id,
-      bidAmount:  winningBid.amount,
-      quantity:   material.quantity,
-      unit:       material.unit,
-      totalAmount,
-      paymentStatus: 'advance_pending',
-      advanceStatus: 'pending',
-      advancePercentage: 10,
+      material:        material._id,
+      buyer:           bidderId,
+      seller:          material.seller,
+      winningBid:      winningBid._id,
+      ratePerKg:       bidUnitRate,
+      bidAmount:       bidUnitRate,
+      initialQuantity: qty,
+      quantity:        qty,
+      unit:            material.unit || 'kg',
+      totalAmount:     scrapTotal,
+      finalAmount:     scrapTotal,
+      buyerCommissionRate:  settings.buyerCommission,
+      sellerCommissionRate: settings.sellerCommission,
+      advancePercentage: settings.advancePercentage,
+      advancePaid:     false,
+      balancePaid:     false,
+      orderStatus:     'ORDER_PLACED',
+      paymentStatus:   'PENDING',
+      paymentMethod:   'none',
+      paymentProvider: 'none',
     })
 
     await createNotification(
-      winningBid.bidder._id,
+      bidderId,
       'auction_won',
       `Congratulations! Your bid of ₹${winningBid.amount.toLocaleString()} was accepted by the seller for ${material.name}.`,
       { materialId: material._id, transactionId: tx._id }

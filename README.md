@@ -1,4 +1,4 @@
-# ScrapBazaar — B2B Industrial Scrap Marketplace
+# ScrapBid — B2B Industrial Scrap Marketplace
 
 A complete, production-ready B2B scrap marketplace connecting verified industrial scrap sellers with verified buyers through transparent, real-time competitive bidding.
 
@@ -17,7 +17,7 @@ Configure these variables in `backend/.env`:
 |----------|-------------|
 | `ADMIN_EMAIL` | The email address for the admin account |
 | `ADMIN_PASSWORD` | A strong password (minimum 8 characters) |
-| `ADMIN_NAME` | Display name for the admin (optional, defaults to "ScrapBazaar Admin") |
+| `ADMIN_NAME` | Display name for the admin (optional, defaults to "ScrapBid Admin") |
 | `MONGODB_URI` | MongoDB connection string (local or Atlas) |
 
 ### Create the First Admin

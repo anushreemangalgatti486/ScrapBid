@@ -39,7 +39,7 @@ if (
     cloudinaryStorage = new CloudinaryStorage({
       cloudinary,
       params: {
-        folder: 'scrapbazaar/materials',
+        folder: 'scrapbid/materials',
         allowed_formats: ['jpg','jpeg','png','webp'],
         transformation: [{ width: 1200, height: 900, crop: 'limit', quality: 'auto' }],
       },
@@ -79,6 +79,38 @@ exports.uploadDocument = multer({
     else    cb(new Error('Only images and PDFs are allowed'))
   },
 }).single('document')
+
+exports.uploadEvidence = multer({
+  storage: localDiskStorage,
+  limits: { fileSize: 10 * 1024 * 1024 }, // 10MB
+  fileFilter: (req, file, cb) => {
+    const allowed = /jpeg|jpg|png|webp|pdf/i
+    const ext = path.extname(file.originalname).toLowerCase()
+    const mime = file.mimetype.toLowerCase()
+    const isAllowedExt = allowed.test(ext)
+    const isAllowedMime = /image\/(jpeg|jpg|png|webp)|application\/pdf/.test(mime)
+    if (isAllowedExt && isAllowedMime) {
+      cb(null, true)
+    } else {
+      cb(new Error('Invalid file type. Only JPG, PNG, WEBP, and PDF files are allowed as evidence.'))
+    }
+  },
+}).single('evidence')
+
+exports.uploadQrCode = multer({
+  storage: localDiskStorage,
+  limits: { fileSize: 5 * 1024 * 1024 }, // 5MB
+  fileFilter: (req, file, cb) => {
+    const allowed = /jpeg|jpg|png|webp/i
+    const ext = path.extname(file.originalname).toLowerCase()
+    const mime = file.mimetype.toLowerCase()
+    if (allowed.test(ext) && /image\/(jpeg|jpg|png|webp)/.test(mime)) {
+      cb(null, true)
+    } else {
+      cb(new Error('Only JPG, PNG and WEBP image files are allowed for QR Code.'))
+    }
+  },
+}).fields([{ name: 'qrCode', maxCount: 1 }, { name: 'image', maxCount: 1 }, { name: 'evidence', maxCount: 1 }])
 
 // Helper: extract the public URL from an uploaded file object
 exports.getFileUrl = (file) => {

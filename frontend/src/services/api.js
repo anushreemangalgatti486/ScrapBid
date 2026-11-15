@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { getStoredToken, removeStoredToken } from '../utils/token'
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || '/api',
@@ -9,7 +10,7 @@ const api = axios.create({
 // Request interceptor — attach token
 api.interceptors.request.use(
   config => {
-    const token = localStorage.getItem('sb_token')
+    const token = getStoredToken()
     if (token) config.headers.Authorization = `Bearer ${token}`
     return config
   },
@@ -21,7 +22,7 @@ api.interceptors.response.use(
   response => response,
   error => {
     if (error.response?.status === 401) {
-      localStorage.removeItem('sb_token')
+      removeStoredToken()
       delete api.defaults.headers.common['Authorization']
       // Redirect to login if not already there
       if (!window.location.pathname.includes('/auth/')) {
@@ -68,19 +69,56 @@ export const auctionsAPI = {
 }
 
 export const transactionsAPI = {
-  getMine:   () => api.get('/transactions/mine'),
-  getOne:    (id) => api.get(`/transactions/${id}`),
-  initiate:  (id) => api.post(`/transactions/${id}/initiate`),
-  confirm:   (id, data) => api.post(`/transactions/${id}/confirm`, data || {}),
-  cancel:    (id) => api.post(`/transactions/${id}/cancel`),
+  getMine:       () => api.get('/transactions/mine'),
+  getOne:        (id) => api.get(`/transactions/${id}`),
+  accept:        (id) => api.post(`/transactions/${id}/accept`),
+  schedulePickup:(id, data) => api.post(`/transactions/${id}/schedule-pickup`, data),
+  collect:       (id) => api.post(`/transactions/${id}/collect`),
+  initiate:      (id) => api.post(`/transactions/${id}/initiate`),
+  confirm:       (id, data) => api.post(`/transactions/${id}/confirm`, data || {}),
+  cancel:        (id) => api.post(`/transactions/${id}/cancel`),
+  submitWeight:  (id, data) => {
+    const isFormData = data instanceof FormData
+    return api.post(`/transactions/${id}/weight/submit`, data, isFormData ? { headers: { 'Content-Type': 'multipart/form-data' } } : {})
+  },
+  confirmWeight: (id, data) => api.post(`/transactions/${id}/weight/confirm`, data || {}),
+  disputeWeight: (id, data) => {
+    const isFormData = data instanceof FormData
+    return api.post(`/transactions/${id}/weight/dispute`, data, isFormData ? { headers: { 'Content-Type': 'multipart/form-data' } } : {})
+  },
+  respondDispute: (id, data) => {
+    const isFormData = data instanceof FormData
+    return api.post(`/transactions/${id}/weight/dispute/respond`, data, isFormData ? { headers: { 'Content-Type': 'multipart/form-data' } } : {})
+  },
+  getReceipt:    (id) => api.get(`/transactions/${id}/receipt`),
 }
 
 export const paymentAPI = {
-  createOrder: (transactionId) => api.post('/payments/create-order', { transactionId }),
-  verify:      (data) => api.post('/payments/verify', data),
-  mockAdvance: (transactionId) => api.post('/payments/mock-advance', { transactionId }),
-  recordWeighment: (id, weighment) => api.post(`/payments/transactions/${id}/weighment`, { weighment }),
-  settle:      (id) => api.post(`/payments/transactions/${id}/settle`),
+  // New Redesigned Payment Endpoints (50% Advance & Remaining Balance Settlement)
+  createOrder:     (transactionId, upiApp, stage) => api.post('/payments/create-order', { transactionId, upiApp, stage }),
+  verify:          (data) => api.post('/payments/verify', data),
+  payBankTransfer: (data) => {
+    const isFormData = data instanceof FormData
+    return api.post('/payments/pay-bank-transfer', data, isFormData ? { headers: { 'Content-Type': 'multipart/form-data' } } : {})
+  },
+  payCash:         (data) => api.post('/payments/pay-cash', data),
+  confirmPayment:  (data) => api.post('/payments/confirm-payment', data),
+  disputePayment:  (data) => api.post('/payments/dispute-payment', data),
+  mockPay:         (data) => api.post('/payments/mock-pay', data),
+  getReceipt:      (id) => api.get(`/payments/receipt/${id}`),
+  getAdminSummary: () => api.get('/payments/admin/summary'),
+
+  // Backward compatibility shims
+  mockAdvance:     (transactionId, data) => api.post('/payments/mock-pay', { transactionId, ...(data || {}) }),
+  offlinePay:      (id, data) => {
+    const isFormData = data instanceof FormData
+    return api.post('/payments/pay-cash', isFormData ? data : { transactionId: id, ...(data || {}) })
+  },
+  verifyOffline:   (id, data) => api.post('/payments/confirm-payment', { transactionId: id, action: 'confirm', ...(data || {}) }),
+  disputeOffline:  (id, data) => api.post('/payments/dispute-payment', { transactionId: id, ...(data || {}) }),
+  recordWeighment: (id, weighment) => api.post(`/transactions/${id}/weight/submit`, { finalWeighment: weighment }),
+  settle:          (id) => api.post('/payments/confirm-payment', { transactionId: id, action: 'confirm' }),
+  processRefund:   (id, data) => api.post(`/payments/transactions/${id}/process-refund`, data || {}),
 }
 
 export const buyerAPI = {
@@ -110,14 +148,24 @@ export const adminAPI = {
   removeListing:   (id)     => api.delete(`/admin/listings/${id}`),
   getStats:        ()       => api.get('/admin/stats'),
   getTransactions: ()       => api.get('/admin/transactions'),
+  deleteTransaction: (id)   => api.delete(`/admin/transactions/${id}`),
+  cleanupOrphanedTransactions: () => api.post('/admin/transactions/cleanup-orphaned'),
   getAuctions:     (params) => api.get('/admin/auctions', { params }),
   closeAuction:    (id)     => api.post(`/admin/auctions/${id}/close`),
-  getSettings:    ()       => api.get('/admin/settings'),
-  updateSettings: (data)   => api.put('/admin/settings', data),
+  getSettings:          ()       => api.get('/admin/settings'),
+  updateSettings:       (data)   => api.put('/admin/settings', data),
+  resolveWeightDispute: (id, data) => api.post(`/admin/transactions/${id}/weight/resolve`, data),
+  getReports:           ()       => api.get('/admin/reports'),
+  getAuditLogs:         (params) => api.get('/admin/audit-logs', { params }),
 }
 
 export const businessAPI = {
   submitVerification: (data) => api.post('/business/verify', data, { headers: { 'Content-Type': 'multipart/form-data' } }),
   getProfile:         ()     => api.get('/business/profile'),
   updateProfile:      (data) => api.put('/business/profile', data),
+  getPaymentPreferences: () => api.get('/business/payment-preferences'),
+  updatePaymentPreferences: (data) => {
+    const isFormData = data instanceof FormData
+    return api.put('/business/payment-preferences', data, isFormData ? { headers: { 'Content-Type': 'multipart/form-data' } } : {})
+  },
 }

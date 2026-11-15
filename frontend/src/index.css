@@ -1,5 +1,7 @@
+@import "tailwindcss";
+
 /* ============================================
-   SCRAPBAZAAR — GLOBAL DESIGN SYSTEM
+   SCRAPBID — GLOBAL DESIGN SYSTEM
    ============================================ */
 
 :root {
@@ -40,7 +42,7 @@
 
   /* Semantic tokens — LIGHT MODE */
   --bg-primary:    #ffffff;
-  --bg-secondary:  #F8FAF5;
+  --bg-secondary:  #f2f5fc;
   --bg-tertiary:   #F1F5F9;
   --bg-card:       #ffffff;
   --bg-overlay:    rgba(0,0,0,0.5);
@@ -76,10 +78,32 @@
 
   --header-height: 72px;
   --sidebar-width: 260px;
+
+  /* shadcn / Tailwind CSS theme variables */
+  --background: #ffffff;
+  --foreground: #0F172A;
+  --card: #ffffff;
+  --card-foreground: #0F172A;
+  --popover: #ffffff;
+  --popover-foreground: #0F172A;
+  --primary: #1B6B3A;
+  --primary-foreground: #ffffff;
+  --secondary: #F1F5F9;
+  --secondary-foreground: #0F172A;
+  --muted: #F1F5F9;
+  --muted-foreground: #64748B;
+  --accent: #F1F5F9;
+  --accent-foreground: #0F172A;
+  --destructive: #EF4444;
+  --destructive-foreground: #ffffff;
+  --border: #E2E8F0;
+  --input: #E2E8F0;
+  --ring: #1B6B3A;
 }
 
 /* DARK MODE */
-[data-theme="dark"] {
+[data-theme="dark"],
+.dark {
   --bg-primary:    #0F172A;
   --bg-secondary:  #1E293B;
   --bg-tertiary:   #334155;
@@ -101,6 +125,27 @@
   --shadow-md:  0 4px 6px rgba(0,0,0,0.4);
   --shadow-lg:  0 10px 15px rgba(0,0,0,0.5);
   --shadow-xl:  0 20px 25px rgba(0,0,0,0.5);
+
+  /* shadcn dark variables */
+  --background: #0F172A;
+  --foreground: #F1F5F9;
+  --card: #1E293B;
+  --card-foreground: #F1F5F9;
+  --popover: #1E293B;
+  --popover-foreground: #F1F5F9;
+  --primary: #2a9d5c;
+  --primary-foreground: #ffffff;
+  --secondary: #334155;
+  --secondary-foreground: #F1F5F9;
+  --muted: #1e293b;
+  --muted-foreground: #94A3B8;
+  --accent: #334155;
+  --accent-foreground: #F1F5F9;
+  --destructive: #7F1D1D;
+  --destructive-foreground: #F1F5F9;
+  --border: #334155;
+  --input: #334155;
+  --ring: #2a9d5c;
 }
 
 /* RESET & BASE */
@@ -265,6 +310,9 @@ p  { line-height: 1.7; color: var(--text-secondary); }
   color: var(--text-primary);
 }
 .form-input {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
   padding: 11px 16px;
   border: 1.5px solid var(--border-medium);
   border-radius: var(--radius-md);
@@ -283,7 +331,7 @@ p  { line-height: 1.7; color: var(--text-secondary); }
 .form-hint  { font-size: 0.8rem; color: var(--text-muted); margin-top: 2px; }
 
 /* GRID */
-.grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 24px; }
+.grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
 .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
 .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; }
 

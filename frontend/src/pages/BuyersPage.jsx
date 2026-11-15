@@ -2,6 +2,7 @@ import React from 'react'
 import { Link } from 'react-router-dom'
 import Navbar from '../components/common/Navbar'
 import Footer from '../components/common/Footer'
+import AnimatedText from '../components/ui/animated-text'
 import {
   Search, Filter, TrendingUp, ShieldCheck, FileCheck,
   Bell, Package, BarChart3, CheckCircle2, ArrowRight,
@@ -10,7 +11,7 @@ import {
 import './InfoPage.css'
 
 const BUYER_BENEFITS = [
-  { icon: <ShieldCheck size={24} />, title: 'Verified Sellers Only', desc: 'Every seller on ScrapBazaar has undergone business KYC before listing any material. No fraudulent listings.' },
+  { icon: <ShieldCheck size={24} />, title: 'Verified Sellers Only', desc: 'Every seller on ScrapBid has undergone business KYC before listing any material. No fraudulent listings.' },
   { icon: <TrendingUp  size={24} />, title: 'Competitive Pricing', desc: 'Live bidding means you always pay the true market price — not an inflated or negotiated rate.' },
   { icon: <Search      size={24} />, title: 'Powerful Search & Filters', desc: 'Filter by category, grade, quantity, location and price range to find exactly what you need.' },
   { icon: <Globe       size={24} />, title: 'Pan-India Supply Network', desc: 'Access hundreds of verified sellers across all major industrial states from a single platform.' },
@@ -39,7 +40,13 @@ export default function BuyersPage() {
           <div className="info-hero-badge buyers-badge">
             <Truck size={14} /> For Scrap Buyers
           </div>
-          <h1>Reliable Supply. Zero Guesswork.</h1>
+          <AnimatedText
+            text="Reliable Supply. Zero Guesswork."
+            className="text-3xl sm:text-4xl md:text-5xl font-extrabold text-white mb-4 tracking-tight leading-tight"
+            animationType="words"
+            duration={0.6}
+            staggerDelay={0.06}
+          />
           <p>Source quality industrial scrap from verified sellers across India. Compare prices, place competitive bids and manage every purchase from one dashboard.</p>
           <div className="info-hero-ctas">
             <Link to="/auth/register?role=buyer" className="btn btn-amber btn-xl">
@@ -56,7 +63,7 @@ export default function BuyersPage() {
       <section className="section-pad">
         <div className="container">
           <div className="section-header">
-            <div className="section-tag"><Award size={14} /> Why Buy on ScrapBazaar</div>
+            <div className="section-tag"><Award size={14} /> Why Buy on ScrapBid</div>
             <h2 className="section-title">Everything a Scrap Buyer Needs</h2>
             <p className="section-subtitle">From verified supply to digital documentation — built for serious industrial procurement.</p>
           </div>
@@ -101,7 +108,7 @@ export default function BuyersPage() {
                 <TrendingUp size={14} /> How Bidding Works
               </div>
               <h2>Transparent, Real-Time Competitive Bidding</h2>
-              <p>ScrapBazaar uses a live auction model. When a seller lists a scrap lot, it goes live for a set period. During this time, verified buyers place bids. The auction closes automatically at the configured time, and the highest valid bid wins.</p>
+              <p>ScrapBid uses a live auction model. When a seller lists a scrap lot, it goes live for a set period. During this time, verified buyers place bids. The auction closes automatically at the configured time, and the highest valid bid wins.</p>
               <ul className="bidding-points">
                 <li><CheckCircle2 size={16} /> All bids are validated on the server — no manipulation</li>
                 <li><CheckCircle2 size={16} /> Bidder identities are anonymous during active auctions</li>
@@ -140,7 +147,7 @@ export default function BuyersPage() {
           <div className="section-header">
             <div className="section-tag buyers-tag"><Bell size={14} /> Stay Informed</div>
             <h2 className="section-title">Never Miss an Update</h2>
-            <p className="section-subtitle">ScrapBazaar keeps you notified at every stage of the bidding and transaction process.</p>
+            <p className="section-subtitle">ScrapBid keeps you notified at every stage of the bidding and transaction process.</p>
           </div>
           <div className="notifications-grid">
             {[
@@ -166,7 +173,7 @@ export default function BuyersPage() {
         <div className="container info-cta-inner">
           <div>
             <h2>Ready to Source Smarter?</h2>
-            <p>Join hundreds of verified buyers already sourcing quality industrial scrap on ScrapBazaar.</p>
+            <p>Join hundreds of verified buyers already sourcing quality industrial scrap on ScrapBid.</p>
           </div>
           <div className="info-cta-actions">
             <Link to="/auth/register?role=buyer" className="btn btn-amber btn-xl">

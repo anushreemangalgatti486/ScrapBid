@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { db, isFirebaseConfigured } from '../services/firebase'
 import { doc, onSnapshot } from 'firebase/firestore'
 import { io } from 'socket.io-client'
+import { getStoredToken } from '../utils/token'
 
 const SOCKET_URL = import.meta.env.VITE_API_URL
   ? import.meta.env.VITE_API_URL.replace('/api', '')
@@ -50,7 +51,7 @@ export function useRealtimeAuction(materialId, { onBidNew, onAuctionClose } = {}
   // 2. Socket.io Real-time Listener (Fallback)
   useEffect(() => {
     if (!materialId) return
-    const token = localStorage.getItem('sb_token')
+    const token = getStoredToken()
     const socket = io(SOCKET_URL, {
       transports: ['websocket', 'polling'],
       reconnectionAttempts: 5,

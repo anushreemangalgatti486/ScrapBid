@@ -114,7 +114,7 @@ export default function ComparisonSection() {
     <section ref={sectionRef} className="cp-section">
       {/* ── header ── */}
       <div className={`cp-header ${entered ? 'cp-in' : ''}`}>
-        <span className="cp-header-tag">Why ScrapBazaar</span>
+        <span className="cp-header-tag">Why ScrapBid</span>
         <h2 className="cp-header-title">The Scrap Market Is Changing.</h2>
         <p className="cp-header-sub">
           From offline deals and limited choices to a smarter way to discover, bid and trade scrap.
@@ -208,16 +208,16 @@ export default function ComparisonSection() {
           </div>
         </div>
 
-        {/* ════════════ RIGHT: ScrapBazaar ════════════ */}
+        {/* ════════════ RIGHT: ScrapBid ════════════ */}
         <div className={`cp-panel cp-right ${entered ? 'cp-panel-in cp-right-in' : ''}`}>
           <div className="cp-panel-top">
-            <span className="cp-tag cp-tag-good">The ScrapBazaar Way</span>
+            <span className="cp-tag cp-tag-good">The ScrapBid Way</span>
             <h3 className="cp-panel-title">
               One Listing. Multiple Buyers.{' '}
               <span className="cp-green">Best Price.</span>
             </h3>
             <p className="cp-panel-desc">
-              ScrapBazaar connects your scrap with verified buyers — from{' '}
+              ScrapBid connects your scrap with verified buyers — from{' '}
               <strong>local dealers</strong> to <strong>large recyclers</strong> — through live
               bidding, so you always get the best value.
             </p>
@@ -255,7 +255,7 @@ export default function ComparisonSection() {
               <div className="cp-hub-glow" />
               <div className="cp-hub-box">
                 <MarketplaceIcon />
-                <div className="cp-hub-name">SCRAPBAZAAR</div>
+                <div className="cp-hub-name">SCRAPBID</div>
                 <div className="cp-hub-sub">MARKETPLACE</div>
               </div>
               <div className="cp-live-pill">

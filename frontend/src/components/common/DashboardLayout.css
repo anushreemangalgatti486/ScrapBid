@@ -121,7 +121,12 @@
   background: var(--brand-primary);
   border-radius: 0 2px 2px 0;
 }
-.dash-nav-icon { display: flex; align-items: center; flex-shrink: 0; }
+.dash-nav-icon {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  position: relative;
+}
 .dash-nav-label { flex: 1; overflow: hidden; text-overflow: ellipsis; }
 .dash-nav-badge {
   background: var(--brand-primary);
@@ -131,6 +136,58 @@
   padding: 2px 6px;
   border-radius: var(--radius-full);
   flex-shrink: 0;
+}
+
+/* ── GREEN NOTIFICATION BADGE IN SIDEBAR ── */
+.dash-nav-badge.dash-badge-green {
+  background: #10B981;
+  background: linear-gradient(135deg, #10B981 0%, #059669 100%);
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 800;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 8px rgba(16, 185, 129, 0.45);
+  line-height: 1;
+  letter-spacing: -0.02em;
+  margin-left: auto;
+  flex-shrink: 0;
+  animation: notifBadgePulse 2.4s infinite ease-in-out;
+}
+
+[data-theme="dark"] .dash-nav-badge.dash-badge-green {
+  background: linear-gradient(135deg, #34d399 0%, #10b981 100%);
+  color: #064e3b;
+  box-shadow: 0 0 12px rgba(52, 211, 153, 0.4);
+}
+
+.dash-nav-icon-badge {
+  position: absolute;
+  top: -2px;
+  right: -3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #10B981;
+  box-shadow: 0 0 8px #10B981;
+  border: 1.5px solid var(--bg-card, #ffffff);
+  animation: notifBadgePulse 2s infinite ease-in-out;
+}
+
+@keyframes notifBadgePulse {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 2px 8px rgba(16, 185, 129, 0.45);
+  }
+  50% {
+    transform: scale(1.08);
+    box-shadow: 0 3px 12px rgba(16, 185, 129, 0.7);
+  }
 }
 
 /* Footer */
@@ -150,6 +207,7 @@
   overflow: hidden;
 }
 .dash-avatar {
+  position: relative;
   width: 36px;
   height: 36px;
   border-radius: 50%;
@@ -161,6 +219,14 @@
   font-size: 0.875rem;
   font-weight: 700;
   flex-shrink: 0;
+}
+.dash-avatar img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
 }
 .dash-avatar.sm { width: 28px; height: 28px; font-size: 0.75rem; }
 .dash-user-details { overflow: hidden; }
@@ -219,7 +285,28 @@
   padding: 0 24px;
 }
 .dash-topbar-left { display: flex; align-items: center; gap: 16px; }
-.dash-page-title  { font-size: 1rem; font-weight: 700; }
+.dash-breadcrumb-trail {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.dash-breadcrumb-portal {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.dash-breadcrumb-sep {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+.dash-page-title  {
+  font-size: 1.05rem;
+  font-weight: 700;
+  margin: 0;
+  color: var(--text-primary);
+}
 .dash-topbar-right{ display: flex; align-items: center; gap: 8px; }
 .dash-mobile-menu-btn {
   display: none;
@@ -243,13 +330,22 @@
 .notification-btn { position: relative; }
 .notif-dot {
   position: absolute;
-  top: 6px;
-  right: 6px;
-  width: 7px;
-  height: 7px;
-  background: #EF4444;
-  border-radius: 50%;
-  border: 1.5px solid var(--bg-card);
+  top: 4px;
+  right: 4px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  background: linear-gradient(135deg, #10B981 0%, #059669 100%);
+  color: #ffffff;
+  font-size: 0.62rem;
+  font-weight: 800;
+  border-radius: 9999px;
+  border: 1.5px solid var(--bg-card, #ffffff);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 6px rgba(16, 185, 129, 0.45);
+  line-height: 1;
 }
 
 /* Content */
@@ -330,4 +426,267 @@
   .dash-header-tabs .sk-tab-trigger .sk-tab-label-text {
     display: none;
   }
+}
+
+/* ========================================================
+   SELLER PORTAL THEME (Matching ScrapBid Seller Design)
+   ======================================================== */
+
+.seller-layout {
+  --seller-primary: #064E35;
+  --seller-accent: #16A34A;
+  --seller-light: #DCFCE7;
+  --seller-bg: #F4F8F5;
+  background: var(--seller-bg);
+}
+
+[data-theme="dark"] .seller-layout {
+  --seller-bg: #0A1410;
+  background: var(--seller-bg);
+}
+
+/* ─── Seller Sidebar ─── */
+.seller-layout .dash-sidebar {
+  background: linear-gradient(180deg, #064E35 0%, #043826 100%);
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 4px 0 24px rgba(6, 78, 53, 0.12);
+}
+
+.seller-layout .dash-sidebar-header {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 18px 16px;
+}
+
+.seller-brand-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.seller-logo-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: rgba(34, 197, 94, 0.18);
+  border: 1.5px solid rgba(74, 222, 128, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #4ADE80;
+  flex-shrink: 0;
+  box-shadow: 0 2px 8px rgba(34, 197, 94, 0.25);
+}
+
+.seller-recycle-icon {
+  animation: spin-slow 20s linear infinite;
+}
+
+@keyframes spin-slow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.seller-brand-text {
+  display: flex;
+  flex-direction: column;
+}
+
+.seller-layout .logo-name {
+  color: #FFFFFF;
+  font-size: 1.15rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.seller-layout .logo-tagline {
+  color: #86EFAC;
+  font-size: 0.65rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  margin-top: 2px;
+}
+
+/* ─── Seller Sidebar Navigation ─── */
+.seller-layout .dash-nav {
+  padding: 12px 6px;
+  gap: 3px;
+}
+
+.seller-layout .dash-nav-link {
+  color: #D1FAE5;
+  border-radius: 10px;
+  margin: 1px 6px;
+  padding: 10px 14px;
+  font-weight: 500;
+  font-size: 0.88rem;
+  transition: all 0.18s ease;
+}
+
+.seller-layout .dash-nav-link:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #FFFFFF;
+  transform: translateX(2px);
+}
+
+.seller-layout .dash-nav-link.active {
+  background: #16A34A;
+  color: #FFFFFF;
+  font-weight: 700;
+  box-shadow: 0 4px 12px rgba(22, 163, 74, 0.35);
+}
+
+.seller-layout .dash-nav-link.active::before {
+  display: none;
+}
+
+.seller-layout .dash-nav-icon {
+  color: #86EFAC;
+}
+
+.seller-layout .dash-nav-link.active .dash-nav-icon {
+  color: #FFFFFF;
+}
+
+/* ─── Admin Specific Nav Pill (Mint Green Pill #DCFCE7 with #064E35 text) ─── */
+.admin-layout .dash-nav-link.active {
+  background: #DCFCE7 !important;
+  color: #064E35 !important;
+  font-weight: 800 !important;
+  box-shadow: 0 4px 12px rgba(6, 78, 53, 0.18) !important;
+}
+
+.admin-layout .dash-nav-link.active .dash-nav-icon {
+  color: #064E35 !important;
+}
+
+.admin-layout .dash-nav-link.active .dash-nav-arrow {
+  color: #064E35 !important;
+}
+
+.seller-layout .dash-nav-arrow {
+  margin-left: auto;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.seller-layout .dash-badge-red {
+  background: #EF4444;
+  color: #FFFFFF;
+  font-weight: 800;
+  font-size: 0.7rem;
+  padding: 2px 7px;
+  border-radius: 9999px;
+  margin-left: auto;
+  box-shadow: 0 2px 6px rgba(239, 68, 68, 0.4);
+}
+
+/* ─── Go Green Together Banner ─── */
+.go-green-card {
+  margin: 8px 10px 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(34, 197, 94, 0.16) 0%, rgba(5, 150, 105, 0.28) 100%);
+  border: 1px solid rgba(74, 222, 128, 0.28);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #FFFFFF;
+  backdrop-filter: blur(4px);
+}
+
+.ggc-icon-wrap {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: rgba(74, 222, 128, 0.25);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #86EFAC;
+  flex-shrink: 0;
+}
+
+.ggc-text {
+  display: flex;
+  flex-direction: column;
+}
+
+.ggc-text strong {
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.ggc-text span {
+  font-size: 0.68rem;
+  color: #A7F3D0;
+  margin-top: 1px;
+}
+
+/* ─── Seller Sidebar Footer ─── */
+.seller-layout .dash-sidebar-footer {
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(0, 0, 0, 0.15);
+  padding: 12px 14px;
+}
+
+.seller-layout .dash-user-name {
+  color: #FFFFFF;
+  font-weight: 700;
+}
+
+.seller-layout .dash-user-role {
+  color: #86EFAC;
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.seller-layout .dash-logout-btn {
+  color: #A7F3D0;
+}
+
+.seller-layout .dash-logout-btn:hover {
+  background: rgba(239, 68, 68, 0.2);
+  color: #FCA5A5;
+}
+
+/* ─── Seller Topbar ─── */
+.seller-topbar-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-light);
+  border-radius: 9999px;
+  padding: 8px 18px;
+  width: clamp(260px, 32vw, 440px);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.03);
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.seller-topbar-search:focus-within {
+  border-color: #16A34A;
+  box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.12);
+}
+
+.seller-search-icon {
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.seller-topbar-search input {
+  border: none;
+  background: transparent;
+  outline: none;
+  font-size: 0.88rem;
+  color: var(--text-primary);
+  width: 100%;
+}
+
+.notif-dot-red {
+  background: #EF4444 !important;
+  color: #FFFFFF !important;
 }

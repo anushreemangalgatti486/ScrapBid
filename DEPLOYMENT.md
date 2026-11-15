@@ -1,4 +1,4 @@
-# ScrapBazaar — Production Deployment Guide
+# ScrapBid — Production Deployment Guide
 
 ## Architecture Overview
 
@@ -20,7 +20,7 @@ Email     →  Gmail SMTP with App Password (or SendGrid for scale)
 4. Whitelist `0.0.0.0/0` for Railway/Render (or specific IPs for DigitalOcean)
 5. Click **Connect → Drivers** and copy the URI:
    ```
-   mongodb+srv://<user>:<password>@cluster0.xxxxx.mongodb.net/scrapbazaar
+   mongodb+srv://<user>:<password>@cluster0.xxxxx.mongodb.net/scrapbid
    ```
 6. Set `MONGODB_URI` in your backend environment variables
 
@@ -48,7 +48,7 @@ Email     →  Gmail SMTP with App Password (or SendGrid for scale)
    EMAIL_PORT=587
    EMAIL_USER=your@gmail.com
    EMAIL_PASS=your_16_char_app_password
-   EMAIL_FROM=ScrapBazaar <noreply@yourdomain.com>
+   EMAIL_FROM=ScrapBid <noreply@yourdomain.com>
    ```
 
 **For production scale:** Use SendGrid or AWS SES instead of Gmail.
@@ -95,7 +95,7 @@ EMAIL_HOST=smtp.gmail.com
 EMAIL_PORT=587
 EMAIL_USER=your@gmail.com
 EMAIL_PASS=your_app_password
-EMAIL_FROM=ScrapBazaar <noreply@scrapbazaar.in>
+EMAIL_FROM=ScrapBid <noreply@scrapbid.in>
 CLOUDINARY_CLOUD_NAME=xxx
 CLOUDINARY_API_KEY=xxx
 CLOUDINARY_API_SECRET=xxx
@@ -103,10 +103,10 @@ RAZORPAY_KEY_ID=rzp_live_xxx
 RAZORPAY_KEY_SECRET=xxx
 ADMIN_EMAIL=admin@yourdomain.com
 ADMIN_PASSWORD=<strong-password-min-16-chars>
-ADMIN_NAME=ScrapBazaar Admin
+ADMIN_NAME=ScrapBid Admin
 ```
 
-7. Note your Railway deployment URL (e.g., `https://scrapbazaar.railway.app`)
+7. Note your Railway deployment URL (e.g., `https://scrapbid.railway.app`)
 
 ---
 
@@ -127,7 +127,7 @@ VITE_CLOUDINARY_CLOUD_NAME=xxx
 VITE_RAZORPAY_KEY_ID=rzp_live_xxx
 ```
 
-5. Deploy → note your Vercel URL (e.g., `https://scrapbazaar.vercel.app`)
+5. Deploy → note your Vercel URL (e.g., `https://scrapbid.vercel.app`)
 
 ---
 
@@ -135,7 +135,7 @@ VITE_RAZORPAY_KEY_ID=rzp_live_xxx
 
 After getting your Vercel URL, update the backend environment variable:
 ```
-FRONTEND_URL=https://scrapbazaar.vercel.app
+FRONTEND_URL=https://scrapbid.vercel.app
 ```
 
 And redeploy the backend (Railway auto-redeploys on env var change).
@@ -150,7 +150,7 @@ Check these endpoints:
 GET  https://your-backend.railway.app/api/health
 → { "status": "ok", "db": "connected" }
 
-GET  https://scrapbazaar.vercel.app/
+GET  https://scrapbid.vercel.app/
 → Home page loads
 
 POST https://your-backend.railway.app/api/auth/login
