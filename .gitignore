@@ -5,8 +5,17 @@ backend/node_modules/
 
 # Environment files (NEVER commit secrets)
 .env
+.env.*
+!.env.example
 frontend/.env
 backend/.env
+
+# Firebase credentials & secrets
+serviceAccountKey.json
+firebase-adminsdk*.json
+*.pem
+*.key
+secrets/
 
 # Build output
 frontend/dist/
