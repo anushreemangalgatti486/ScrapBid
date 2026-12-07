@@ -49,7 +49,11 @@ export default function LoginPage() {
       else if (user.role === 'seller') navigate('/seller/overview')
       else if (user.role === 'admin')  navigate('/admin/overview')
     } catch (err) {
-      const msg = err.response?.data?.message || 'Login failed. Please check your credentials.'
+      const msg = err.response?.data?.message || (
+        err.response
+          ? 'Login failed. Please check your credentials.'
+          : 'Unable to reach the server. It may be waking up or blocked by network/CORS — please try again shortly.'
+      )
       if (msg.includes('Google Sign-In')) {
         setSuggestGoogle(true)
       }

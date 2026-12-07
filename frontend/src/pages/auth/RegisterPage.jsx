@@ -31,7 +31,12 @@ export default function RegisterPage() {
       toast.success('Account created! Please complete your business verification.')
       navigate('/auth/verify')
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Registration failed. Please try again.')
+      const msg = err.response?.data?.message || (
+        err.response
+          ? 'Registration failed. Please try again.'
+          : 'Unable to reach the server. It may be waking up or blocked by network/CORS — please try again shortly.'
+      )
+      toast.error(msg)
     } finally {
       setLoading(false)
     }

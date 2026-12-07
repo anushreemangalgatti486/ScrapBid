@@ -10,23 +10,43 @@ let app = null
 let db = null
 let authAdmin = null
 
-try {
-  let credential = null
+const cleanEnvValue = (val) => (
+  typeof val === 'string' ? val.trim().replace(/^["']|["']$/g, '') : ''
+)
 
+const isConfiguredEnv = (val) => {
+  const cleaned = cleanEnvValue(val)
+  return Boolean(
+    cleaned &&
+    !/^your_/i.test(cleaned) &&
+    !cleaned.includes('xxxxx') &&
+    !cleaned.includes('...')
+  )
+}
+
+try {
   // 1. Check for serviceAccountKey.json in config/ or root
   const serviceAccountPath = process.env.FIREBASE_SERVICE_ACCOUNT_PATH ||
     path.join(__dirname, '..', 'config', 'serviceAccountKey.json')
 
+  const projectId   = cleanEnvValue(process.env.FIREBASE_PROJECT_ID)
+  const clientEmail = cleanEnvValue(process.env.FIREBASE_CLIENT_EMAIL)
+  const privateKey  = cleanEnvValue(process.env.FIREBASE_PRIVATE_KEY).replace(/\\n/g, '\n')
+
+  let credential = null
   if (fs.existsSync(serviceAccountPath)) {
-    const serviceAccount = require(serviceAccountPath)
-    credential = cert(serviceAccount)
-  } else if (process.env.FIREBASE_PRIVATE_KEY && process.env.FIREBASE_CLIENT_EMAIL && process.env.FIREBASE_PROJECT_ID) {
-    // 2. Check for individual environment variables
-    credential = cert({
-      projectId: process.env.FIREBASE_PROJECT_ID,
-      clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
-      privateKey: process.env.FIREBASE_PRIVATE_KEY.replace(/\\n/g, '\n'),
-    })
+    try {
+      const serviceAccount = require(serviceAccountPath)
+      credential = cert(serviceAccount)
+    } catch (credErr) {
+      console.warn('⚠️ Firebase serviceAccountKey.json invalid:', credErr.message)
+    }
+  } else if (isConfiguredEnv(privateKey) && isConfiguredEnv(clientEmail) && isConfiguredEnv(projectId)) {
+    try {
+      credential = cert({ projectId, clientEmail, privateKey })
+    } catch (credErr) {
+      console.warn('⚠️ Firebase service account private key invalid, falling back if project ID is set:', credErr.message)
+    }
   }
 
   if (credential) {
@@ -36,12 +56,12 @@ try {
     isFirebaseInitialized = true
     isAuthInitialized = true
     console.log('✓ Firebase Admin initialized with Firestore & Auth')
-  } else if (process.env.FIREBASE_PROJECT_ID) {
+  } else if (isConfiguredEnv(projectId)) {
     // Initialize Auth verifier with projectId alone (verifies ID tokens via Google public x509 certs)
-    app = getApps().length ? getApp() : initializeApp({ projectId: process.env.FIREBASE_PROJECT_ID })
+    app = getApps().length ? getApp() : initializeApp({ projectId })
     authAdmin = getAuth(app)
     isAuthInitialized = true
-    console.log(`✓ Firebase Admin Auth initialized for project ${process.env.FIREBASE_PROJECT_ID}`)
+    console.log(`✓ Firebase Admin Auth initialized for project ${projectId}`)
   } else {
     console.log('ℹ Firebase Admin: No credentials or project ID provided. Running in hybrid fallback mode.')
   }

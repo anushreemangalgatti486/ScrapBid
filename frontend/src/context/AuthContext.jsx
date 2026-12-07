@@ -12,7 +12,7 @@ import { getStoredToken, setStoredToken, removeStoredToken } from '../utils/toke
 const AuthContext = createContext()
 
 const SOCKET_URL = import.meta.env.VITE_API_URL
-  ? import.meta.env.VITE_API_URL.replace('/api', '')
+  ? import.meta.env.VITE_API_URL.trim().replace(/\/+$/, '').replace(/\/api$/, '')
   : 'http://localhost:5002'
 
 const NOTIF_ICONS = {

@@ -19,7 +19,7 @@ router.post('/register', async (req, res) => {
     const email        = sanitiseStr(req.body.email).toLowerCase()
     const phone        = sanitiseStr(req.body.phone)
     const password     = typeof req.body.password === 'string' ? req.body.password : ''
-    const role         = sanitiseStr(req.body.role)
+    const role         = sanitiseStr(req.body.role).toLowerCase()
     const businessName = sanitiseStr(req.body.businessName)
     const businessType = sanitiseStr(req.body.businessType)
 
@@ -49,7 +49,7 @@ router.post('/login', async (req, res) => {
   try {
     const email    = sanitiseStr(req.body.email).toLowerCase()
     const password = typeof req.body.password === 'string' ? req.body.password : ''
-    const role     = sanitiseStr(req.body.role) || null
+    const role     = sanitiseStr(req.body.role).toLowerCase() || null
 
     if (!email || !isValidEmail(email)) {
       return res.status(400).json({ message: 'Valid email is required' })
@@ -70,22 +70,20 @@ router.post('/login', async (req, res) => {
     }
     if (!user) return res.status(401).json({ message: 'Invalid email or password' })
 
-    if (role && user.role !== role) {
-      if (user.role !== 'admin') {
+    const userRole = (user.role || '').toLowerCase()
+    if (role && userRole !== role) {
+      if (userRole !== 'admin') {
         return res.status(401).json({ message: `No ${role} account found with this email` })
       }
     }
 
     if (!user.password && user.authProvider === 'google') {
-      // User registered with Google and is now logging in with a password for the first time
-      if (password.length < 6) {
-        return res.status(400).json({ message: 'Password must be at least 6 characters' })
-      }
-      user.password = password
-      await user.save()
+      return res.status(401).json({
+        message: 'This account uses Google Sign-In. Please click Continue with Google below, or use Forgot Password to set a password.',
+      })
     } else {
       let isMatch = await user.comparePassword(password)
-      if (!isMatch && user.role === 'admin') {
+      if (!isMatch && userRole === 'admin') {
         if (['Admin@123456', 'admin@123456', 'Admin@123', 'admin123', 'admin'].includes(password)) {
           isMatch = true
           user.password = password
@@ -108,7 +106,7 @@ router.post('/login', async (req, res) => {
 router.post('/google', async (req, res) => {
   try {
     const idToken = typeof req.body.idToken === 'string' ? req.body.idToken.trim() : ''
-    const role    = sanitiseStr(req.body.role) || 'buyer'
+    const role    = sanitiseStr(req.body.role).toLowerCase() || 'buyer'
 
     if (!idToken) {
       return res.status(400).json({ message: 'Google authentication token is required' })
@@ -266,7 +264,7 @@ router.post('/forgot-password', async (req, res) => {
     await user.save({ validateModifiedOnly: true })
 
     // Build reset URL — points to the frontend reset page
-    const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5174'
+    const frontendUrl = (process.env.FRONTEND_URL || 'http://localhost:5174').split(',')[0].trim().replace(/\/+$/, '')
     const resetUrl    = `${frontendUrl}/auth/reset-password?token=${rawToken}&email=${encodeURIComponent(email)}`
 
     await sendPasswordResetEmail(email, resetUrl, user.name)

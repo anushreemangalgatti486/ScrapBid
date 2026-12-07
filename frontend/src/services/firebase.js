@@ -2,20 +2,23 @@ import { initializeApp, getApps, getApp } from 'firebase/app'
 import { getFirestore, doc, setDoc, deleteDoc, serverTimestamp } from 'firebase/firestore'
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth'
 
+const cleanEnv = (v) => (typeof v === 'string' ? v.trim() : '')
+const hasRealValue = (v) => Boolean(v && !/^your_/i.test(v))
+
 const firebaseConfig = {
-  apiKey:            import.meta.env.VITE_FIREBASE_API_KEY,
-  authDomain:        import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
-  projectId:         import.meta.env.VITE_FIREBASE_PROJECT_ID,
-  storageBucket:     import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
-  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
-  appId:             import.meta.env.VITE_FIREBASE_APP_ID,
+  apiKey:            cleanEnv(import.meta.env.VITE_FIREBASE_API_KEY),
+  authDomain:        cleanEnv(import.meta.env.VITE_FIREBASE_AUTH_DOMAIN),
+  projectId:         cleanEnv(import.meta.env.VITE_FIREBASE_PROJECT_ID),
+  storageBucket:     cleanEnv(import.meta.env.VITE_FIREBASE_STORAGE_BUCKET),
+  messagingSenderId: cleanEnv(import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID),
+  appId:             cleanEnv(import.meta.env.VITE_FIREBASE_APP_ID),
 }
 
-// Check if credentials have been supplied
+// Check if required client credentials have been supplied (excluding template placeholders)
 export const isFirebaseConfigured = Boolean(
-  firebaseConfig.apiKey &&
-  firebaseConfig.projectId &&
-  firebaseConfig.apiKey !== 'YOUR_FIREBASE_API_KEY'
+  hasRealValue(firebaseConfig.apiKey) &&
+  hasRealValue(firebaseConfig.authDomain) &&
+  hasRealValue(firebaseConfig.projectId)
 )
 
 let app = null

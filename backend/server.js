@@ -10,6 +10,7 @@ const path      = require('path')
 const cron      = require('node-cron')
 const { initSocket }       = require('./utils/socket')
 const { validateJwtSecret } = require('./utils/jwt')
+const { corsOriginValidator } = require('./utils/cors')
 
 const authRoutes         = require('./routes/auth')
 const materialRoutes     = require('./routes/materials')
@@ -37,44 +38,10 @@ validateJwtSecret()
 // Initialise Socket.io (with auth — see utils/socket.js)
 initSocket(httpServer)
 
-/* ─── CORS allowlist ─── */
-const buildAllowedOrigins = () => {
-  const origins = new Set()
-
-  // Always allow the configured frontend URL
-  const frontendUrl = process.env.FRONTEND_URL
-  if (frontendUrl) {
-    frontendUrl.split(',').map(o => o.trim()).filter(Boolean).forEach(o => origins.add(o))
-  }
-
-  // Any additional origins from EXTRA_ORIGINS (comma-separated)
-  const extra = process.env.EXTRA_ORIGINS
-  if (extra) {
-    extra.split(',').map(o => o.trim()).filter(Boolean).forEach(o => origins.add(o))
-  }
-
-  // In development always allow localhost variants
-  if (process.env.NODE_ENV !== 'production') {
-    origins.add('http://localhost:5173')
-    origins.add('http://localhost:5174')
-    origins.add('http://localhost:5175')
-    origins.add('http://localhost:3000')
-  }
-
-  return [...origins]
-}
-
-const allowedOrigins = buildAllowedOrigins()
-
 /* ─── Middleware ─── */
 app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }))
 app.use(cors({
-  origin: (origin, callback) => {
-    // Allow requests with no origin (mobile apps, curl, Postman in dev)
-    if (!origin) return callback(null, true)
-    if (allowedOrigins.includes(origin)) return callback(null, true)
-    callback(new Error(`CORS: origin '${origin}' is not allowed`))
-  },
+  origin: corsOriginValidator,
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization'],

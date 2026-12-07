@@ -57,7 +57,6 @@ export default function GoogleAuthButton({ role = 'buyer', disabled = false, hig
           navigate('/auth/verify')
         }
       } else if (user.role === 'admin') {
-      } else if (user.role === 'admin') {
         toast.success(`Welcome back, Admin!`)
         navigate('/admin/overview')
       } else {

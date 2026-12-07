@@ -11,6 +11,7 @@
  */
 
 const jwt = require('jsonwebtoken')
+const { corsOriginValidator } = require('./cors')
 
 let _io = null
 
@@ -20,20 +21,9 @@ let _io = null
 exports.initSocket = (httpServer) => {
   const { Server } = require('socket.io')
 
-  const allowedOrigins = []
-  if (process.env.FRONTEND_URL) {
-    process.env.FRONTEND_URL.split(',').map(o => o.trim()).filter(Boolean).forEach(o => allowedOrigins.push(o))
-  }
-  if (process.env.EXTRA_ORIGINS) {
-    process.env.EXTRA_ORIGINS.split(',').map(o => o.trim()).filter(Boolean).forEach(o => allowedOrigins.push(o))
-  }
-  if (process.env.NODE_ENV !== 'production') {
-    allowedOrigins.push('http://localhost:5173', 'http://localhost:5174', 'http://localhost:5175', 'http://localhost:3000')
-  }
-
   _io = new Server(httpServer, {
     cors: {
-      origin: allowedOrigins.length ? allowedOrigins : false,
+      origin: corsOriginValidator,
       methods: ['GET', 'POST'],
       credentials: true,
     },
