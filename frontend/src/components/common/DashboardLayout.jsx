@@ -62,6 +62,32 @@ export default function DashboardLayout({
     ? (tabItems.find(t => t.value === pathSegment)?.value ?? tabItems[0]?.value)
     : null
 
+  // Role-adapted quick tabs for the mobile-only bottom navigation bar (desktop CSS hides this completely)
+  const bottomNavPaths = isAdmin
+    ? ['/admin/overview', '/admin/verifications', '/admin/users', '/admin/transactions']
+    : isSeller
+      ? ['/seller/overview', '/seller/add', '/seller/bids', '/seller/transactions']
+      : ['/buyer/overview', '/buyer/explore', '/buyer/bids', '/buyer/transactions']
+
+  const shortLabels = {
+    '/seller/overview': 'Home',
+    '/seller/add': 'Add',
+    '/seller/bids': 'Live Bids',
+    '/seller/transactions': 'Orders',
+    '/buyer/overview': 'Home',
+    '/buyer/explore': 'Explore',
+    '/buyer/bids': 'My Bids',
+    '/buyer/transactions': 'Orders',
+    '/admin/overview': 'Home',
+    '/admin/verifications': 'KYC',
+    '/admin/users': 'Users',
+    '/admin/transactions': 'Deals',
+  }
+
+  const mobileBottomItems = bottomNavPaths
+    .map(target => navItems.find(item => !item.divider && item.to === target))
+    .filter(Boolean)
+
   const handleTabChange = (value) => {
     if (onTabChange) {
       onTabChange(value)
@@ -293,6 +319,43 @@ export default function DashboardLayout({
           {children}
         </main>
       </div>
+
+      {/* Dedicated mobile-only role-adapted bottom navigation (hidden on >768px) */}
+      <nav className="mobile-bottom-nav" aria-label="Mobile dashboard navigation">
+        {mobileBottomItems.map((item) => {
+          const count = item.badge
+          return (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.exact}
+              className={({ isActive }) => `mobile-bottom-item ${isActive ? 'active' : ''}`}
+              onClick={() => setMobileOpen(false)}
+            >
+              <span className="mobile-bottom-icon">
+                {item.icon}
+                {count != null && count > 0 && (
+                  <span className="mobile-bottom-badge">{count > 99 ? '99+' : count}</span>
+                )}
+              </span>
+              <span className="mobile-bottom-label">{shortLabels[item.to] || item.label}</span>
+            </NavLink>
+          )
+        })}
+        <button
+          type="button"
+          className={`mobile-bottom-item ${mobileOpen ? 'active' : ''}`}
+          onClick={() => setMobileOpen((o) => !o)}
+          aria-expanded={mobileOpen}
+          aria-label="Open full navigation menu"
+        >
+          <span className="mobile-bottom-icon">
+            {mobileOpen ? <X size={18} /> : <Menu size={18} />}
+            {unreadCount > 0 && !mobileOpen && <span className="mobile-bottom-dot" />}
+          </span>
+          <span className="mobile-bottom-label">{mobileOpen ? 'Close' : 'More'}</span>
+        </button>
+      </nav>
     </div>
   )
 }

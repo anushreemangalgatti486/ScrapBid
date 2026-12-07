@@ -88,7 +88,7 @@ export default function AdminReports({ setTitle }) {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
         <div className="skeleton" style={{ height: 120, borderRadius: 20 }} />
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 16 }}>
+        <div className="sb-resp-grid-4 sb-stack-xs">
           {[1, 2, 3, 4].map(i => (
             <div key={i} className="skeleton" style={{ height: 110, borderRadius: 16 }} />
           ))}
@@ -198,7 +198,7 @@ export default function AdminReports({ setTitle }) {
       </div>
 
       {/* Chart Section */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: 20 }}>
+      <div className="sb-resp-auto-charts">
         {/* Category Breakdown */}
         <div className="card" style={{ padding: 22, borderRadius: 20 }}>
           <h3 style={{ margin: '0 0 16px', fontSize: '1.05rem', fontWeight: 800 }}>Category Distribution</h3>

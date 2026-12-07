@@ -236,9 +236,8 @@ export default function TransactionReceiptModal({ isOpen, onClose, tx }) {
 
           {/* Parties Section */}
           <div
+            className="sb-resp-grid-2"
             style={{
-              display: 'grid',
-              gridTemplateColumns: '1fr 1fr',
               gap: 20,
               marginBottom: 24,
               padding: 16,
@@ -312,7 +311,8 @@ export default function TransactionReceiptModal({ isOpen, onClose, tx }) {
 
           {/* Material & Trade Table */}
           <div style={{ marginBottom: 24 }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
+            <div className="table-wrapper">
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem', minWidth: 420 }}>
               <thead>
                 <tr style={{ background: '#f1f5f9', borderBottom: '1.5px solid #cbd5e1' }}>
                   <th style={{ padding: '10px 12px', textAlign: 'left', fontWeight: 700, color: '#475569' }}>
@@ -348,10 +348,11 @@ export default function TransactionReceiptModal({ isOpen, onClose, tx }) {
                   </td>
                 </tr>
               </tbody>
-            </table>
+              </table>
+            </div>
 
             {/* Platform Commission & Settlement Breakdown Box */}
-            <div style={{ marginTop: 12, padding: 12, background: '#f8fafc', borderRadius: 8, border: '1px solid #e2e8f0', display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10, fontSize: '0.8rem' }}>
+            <div className="sb-resp-grid-3" style={{ marginTop: 12, padding: 12, background: '#f8fafc', borderRadius: 8, border: '1px solid #e2e8f0', fontSize: '0.8rem' }}>
               <div>
                 <span style={{ color: '#64748b', display: 'block', fontSize: '0.72rem' }}>Buyer Side (Total Payable)</span>
                 <div style={{ color: '#0f172a', marginTop: 2 }}>Base: ₹{materialTotal.toLocaleString('en-IN')}</div>

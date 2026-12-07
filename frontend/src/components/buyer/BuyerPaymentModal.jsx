@@ -396,9 +396,8 @@ export default function BuyerPaymentModal({ isOpen, onClose, tx, onPaymentSucces
 
             {/* Calculations Breakdown */}
             <div
+              className="sb-resp-grid-4"
               style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(4, 1fr)',
                 gap: 8,
                 marginTop: 14,
                 paddingTop: 14,
@@ -449,7 +448,7 @@ export default function BuyerPaymentModal({ isOpen, onClose, tx, onPaymentSucces
               Select Payment Method
             </label>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10 }}>
+            <div className="sb-resp-grid-3">
               {/* 1. UPI */}
               <div
                 onClick={() => setPaymentMethod('upi')}
@@ -575,7 +574,7 @@ export default function BuyerPaymentModal({ isOpen, onClose, tx, onPaymentSucces
               </div>
 
               {/* UPI App Selection */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8, marginBottom: 14 }}>
+              <div className="sb-resp-grid-4" style={{ gap: 8, marginBottom: 14 }}>
                 {[
                   { id: 'gpay', name: 'Google Pay' },
                   { id: 'phonepe', name: 'PhonePe' },
@@ -691,7 +690,7 @@ export default function BuyerPaymentModal({ isOpen, onClose, tx, onPaymentSucces
               </div>
 
               {/* Bank Credentials Card */}
-              <div style={{ background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: 10, padding: 12, display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 10 }}>
+              <div className="sb-resp-grid-2" style={{ background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: 10, padding: 12, gap: 10 }}>
                 <div>
                   <span style={{ fontSize: '0.7rem', color: '#64748b', display: 'block' }}>Account Holder</span>
                   <strong style={{ fontSize: '0.85rem', color: '#0f172a' }}>{sellerAccountHolder}</strong>
@@ -733,7 +732,7 @@ export default function BuyerPaymentModal({ isOpen, onClose, tx, onPaymentSucces
               </div>
 
               {/* Form Input: UTR & Transfer Type */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: 10 }}>
+              <div className="sb-resp-split-1-2">
                 <div>
                   <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#334155', marginBottom: 4 }}>
                     Type

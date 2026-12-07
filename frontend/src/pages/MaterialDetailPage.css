@@ -144,6 +144,8 @@
 /* BID FORM */
 .bid-form { background: var(--brand-light); padding: 20px; border-radius: var(--radius-lg); border: 1px solid var(--green-200); }
 [data-theme="dark"] .bid-form { background: rgba(27,107,58,0.1); border-color: rgba(27,107,58,0.3); }
+.bid-input-row { display: flex; gap: 8px; align-items: stretch; }
+.bid-input-row .form-input { flex: 1; min-width: 0; }
 
 .bid-cta-box {
   padding: 20px;
@@ -191,5 +193,15 @@
 }
 @media (max-width: 768px) {
   .detail-container { padding-top: calc(var(--header-height) + 12px); }
+  .detail-split { gap: 20px; }
   .detail-title { font-size: 1.4rem; }
+  .price-row { flex-direction: column; gap: 12px; }
+  .detail-section { padding: 16px; }
+  .bid-history-row { flex-wrap: wrap; gap: 6px 12px; }
+  .bid-history-row.top-bid { margin: 0 -16px; padding: 12px 16px; }
+  .spec-row { flex-wrap: wrap; gap: 6px 12px; }
+}
+@media (max-width: 480px) {
+  .bid-input-row { flex-direction: column; }
+  .bid-input-row .btn { width: 100%; justify-content: center; }
 }

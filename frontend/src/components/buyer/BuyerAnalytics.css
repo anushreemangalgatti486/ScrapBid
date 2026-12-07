@@ -450,6 +450,19 @@
   .sb-spending-grid {
     grid-template-columns: 1fr;
   }
+  .sb-analytics-header {
+    padding: 16px;
+  }
+  .sb-analytics-toolbar {
+    width: 100%;
+  }
+  .sb-timeframe-pills {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+  .sb-pill-btn {
+    padding: 6px 10px;
+  }
 }
 
 .sb-spending-metric-box {
@@ -734,6 +747,12 @@
   max-width: 480px;
   line-height: 1.5;
   margin: 0 0 24px 0;
+}
+
+@media (max-width: 540px) {
+  .sb-empty-state-card {
+    padding: 40px 16px;
+  }
 }
 
 /* Reduced Motion */

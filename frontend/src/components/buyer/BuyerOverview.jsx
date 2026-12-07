@@ -421,12 +421,12 @@ export default function BuyerOverview({ setTitle }) {
     return (
       <div className="sd-root">
         <div className="skeleton" style={{ height: 160, borderRadius: 24 }} />
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 18 }}>
+        <div className="sb-resp-grid-4 sb-stack-xs" style={{ gap: 18 }}>
           {[1, 2, 3, 4].map(i => (
             <div key={i} className="skeleton" style={{ height: 120, borderRadius: 20 }} />
           ))}
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: '2fr 1.15fr 1fr', gap: 20 }}>
+        <div className="sb-resp-split-3">
           <div className="skeleton" style={{ height: 320, borderRadius: 22 }} />
           <div className="skeleton" style={{ height: 320, borderRadius: 22 }} />
           <div className="skeleton" style={{ height: 320, borderRadius: 22 }} />

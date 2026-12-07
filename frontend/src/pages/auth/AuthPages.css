@@ -891,7 +891,8 @@
     height: auto;
     padding: 40px 32px;
     gap: 24px;
-    overflow: visible;
+    overflow-x: hidden;
+    overflow-y: visible;
   }
   .auth-right {
     height: auto;
@@ -914,5 +915,23 @@
   .form-row-2 {
     grid-template-columns: 1fr !important;
     gap: 12px !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .auth-right {
+    padding: 16px 12px;
+  }
+  .auth-card {
+    padding: 22px 16px;
+    border-radius: 16px;
+  }
+  .verify-summary-box {
+    padding: 14px 16px;
+  }
+  .verify-summary-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
   }
 }

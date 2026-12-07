@@ -215,7 +215,7 @@ export default function BuyerOfflinePaymentModal({ isOpen, onClose, tx, onPaymen
               <label style={{ fontSize: '0.825rem', fontWeight: 700, color: '#334155', display: 'block', marginBottom: 8 }}>
                 Select Your Payment Mode:
               </label>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+              <div className="sb-resp-grid-2" style={{ gap: 10 }}>
                 <div
                   onClick={() => setMethod('upi')}
                   style={{
@@ -267,7 +267,7 @@ export default function BuyerOfflinePaymentModal({ isOpen, onClose, tx, onPaymen
               </div>
 
               {/* Payee Name & UPI ID */}
-              <div style={{ display: 'grid', gridTemplateColumns: upiQrCodeUrl ? '1fr 120px' : '1fr', gap: 12, alignItems: 'center' }}>
+              <div className={upiQrCodeUrl ? 'sb-resp-split-qr' : undefined}>
                 <div>
                   <div style={{ marginBottom: 8 }}>
                     <span style={{ fontSize: '0.72rem', color: '#64748b', display: 'block' }}>Verified Payee Name</span>

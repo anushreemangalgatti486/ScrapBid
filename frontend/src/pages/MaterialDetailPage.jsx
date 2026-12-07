@@ -350,7 +350,7 @@ export default function MaterialDetailPage() {
               <form className="bid-form" onSubmit={handleBid}>
                 <div className="form-group">
                   <label className="form-label">Your Bid Amount (₹/{material.unit})</label>
-                  <div style={{ display: 'flex', gap: 8 }}>
+                  <div className="bid-input-row">
                     <input
                       type="number"
                       className="form-input"

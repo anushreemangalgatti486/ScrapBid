@@ -220,7 +220,7 @@ export default function SellerMyMaterials({ setTitle, sold = false }) {
     } catch { toast.error('Failed to delete listing') }
   }
 
-  if (loading) return <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 16 }}>{Array.from({length:6}).map((_,i)=><div key={i} className="skeleton" style={{height:280,borderRadius:'var(--radius-lg)'}}/>)}</div>
+  if (loading) return <div className="sb-resp-grid-3" style={{ gap: 16 }}>{Array.from({length:6}).map((_,i)=><div key={i} className="skeleton" style={{height:280,borderRadius:'var(--radius-lg)'}}/>)}</div>
 
   return (
     <div className="materials-page">

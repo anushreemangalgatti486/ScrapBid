@@ -307,3 +307,9 @@
   .mobile-menu-btn { display: flex; }
   .theme-toggle { display: flex; }
 }
+
+@media (max-width: 480px) {
+  .navbar-inner { gap: 10px; }
+  .logo-tagline { display: none; }
+  .mobile-menu { max-height: calc(100dvh - var(--header-height)); overflow-y: auto; }
+}

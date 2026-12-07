@@ -411,7 +411,7 @@ export default function BuyerMyBids({ setTitle, won = false }) {
     return (
       <div className="buyer-bids-root">
         <div className="skeleton" style={{ height: 140, borderRadius: 16 }} />
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 16 }}>
+        <div className="sb-resp-grid-4">
           {[0, 1, 2, 3].map(i => (
             <div key={i} className="skeleton" style={{ height: 110, borderRadius: 16 }} />
           ))}

@@ -245,7 +245,7 @@ export default function BuyerAnalytics({ setTitle }) {
             <div key={i} className="skeleton" style={{ height: 110, borderRadius: 14 }} />
           ))}
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr', gap: 20 }}>
+        <div className="sb-resp-split">
           <div className="skeleton" style={{ height: 320, borderRadius: 16 }} />
           <div className="skeleton" style={{ height: 320, borderRadius: 16 }} />
         </div>

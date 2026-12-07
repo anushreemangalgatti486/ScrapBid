@@ -910,7 +910,7 @@ export default function AdminOverview({ setTitle }) {
             </div>
 
             <div className="ad-modal-body">
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px 18px' }}>
+              <div className="sb-resp-grid-2" style={{ gap: '12px 18px' }}>
                 <div>
                   <span style={{ fontSize: '0.74rem', textTransform: 'uppercase', color: 'var(--text-muted)', fontWeight: 700 }}>Role</span>
                   <div style={{ marginTop: 2 }}>

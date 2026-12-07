@@ -918,3 +918,11 @@
   border-top: 1px solid var(--border-light);
   padding-top: 14px;
 }
+
+@media (max-width: 600px) {
+  .ad-welcome-banner { padding: 20px 16px; border-radius: 18px; }
+  .ad-kyc-card, .ad-card { padding: 16px; border-radius: 18px; }
+  .ad-modal-overlay { padding: 10px; }
+  .ad-modal-card { padding: 18px 16px; border-radius: 16px; max-height: 92dvh; overflow-y: auto; }
+  .ad-modal-footer { flex-wrap: wrap; }
+}

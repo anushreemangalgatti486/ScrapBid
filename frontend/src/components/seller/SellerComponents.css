@@ -186,7 +186,7 @@
 .smc-countdown { font-size: 0.75rem; color: var(--amber-600); display: flex; align-items: center; gap: 4px; }
 
 @media (max-width: 1200px) { .review-grid { grid-template-columns: 1fr 1fr; } .image-upload-grid { grid-template-columns: repeat(3, 1fr); } }
-@media (max-width: 768px)  { .review-grid { grid-template-columns: 1fr; } .image-upload-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 768px)  { .review-grid { grid-template-columns: 1fr; } .image-upload-grid { grid-template-columns: repeat(2, 1fr); } .wizard-card { padding: 20px 14px; } .wizard-progress { padding: 14px 12px; } }
 
 /* ── Dual Photo Source Selector (Laptop Upload vs Phone Camera) ── */
 .photo-source-selector {

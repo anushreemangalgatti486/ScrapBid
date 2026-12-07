@@ -702,10 +702,8 @@ export default function BuyerTransactions({ setTitle }) {
                   <div style={{ borderTop: '1px solid var(--border-light)', padding: '20px', background: 'var(--bg-secondary)' }}>
                     {/* Stepper Progress */}
                     <div
+                      className="sb-resp-grid-6"
                       style={{
-                        display: 'grid',
-                        gridTemplateColumns: 'repeat(6, 1fr)',
-                        gap: 8,
                         marginBottom: 20,
                         background: '#ffffff',
                         padding: '14px 16px',
