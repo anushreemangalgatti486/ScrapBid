@@ -28,7 +28,8 @@ const { seedAdmin }            = require('./utils/seedAdmin')
 
 const app        = express()
 const httpServer = http.createServer(app)
-const PORT       = process.env.PORT || 5002
+const HOST       = '0.0.0.0'
+const PORT       = Number(process.env.PORT) || 5002
 
 // Validate JWT secret before anything else starts
 validateJwtSecret()
@@ -124,14 +125,33 @@ app.use((err, req, res, next) => {
 })
 
 /* ─── Database connection ─── */
-async function connectDB() {
-  const uri = process.env.MONGODB_URI || ''
+let dbEventsRegistered = false
 
-  const mongoHost = uri || 'mongodb://127.0.0.1:27017/scrapbid'
+function registerDbEventHandlers() {
+  if (dbEventsRegistered) return
+  dbEventsRegistered = true
+
+  mongoose.connection.on('error', (err) => {
+    console.error('❌ MongoDB connection error:', err.message)
+  })
+  mongoose.connection.on('disconnected', () => {
+    console.warn('⚠️  MongoDB disconnected')
+  })
+}
+
+async function connectDB() {
+  registerDbEventHandlers()
+  const uri = (process.env.MONGODB_URI || '').trim()
+
+  if (!uri && process.env.NODE_ENV === 'production') {
+    console.error('❌ MongoDB connection failed: MONGODB_URI environment variable is not set')
+    return false
+  }
+
   const isLocal = !uri || uri.includes('localhost') || uri.includes('127.0.0.1')
 
   if (isLocal) {
-    // Check if local MongoDB is running
+    // Check if local MongoDB is running (development fallback)
     try {
       const connStr = uri || 'mongodb://127.0.0.1:27017/scrapbid'
       await mongoose.connect(connStr, {
@@ -168,7 +188,7 @@ async function connectDB() {
     }
   }
 
-  // Atlas or custom URI provided
+  // Atlas or custom URI provided via MONGODB_URI
   try {
     await mongoose.connect(uri, { serverSelectionTimeoutMS: 10000 })
     console.log('✅ MongoDB Atlas connected')
@@ -179,24 +199,41 @@ async function connectDB() {
   }
 }
 
-async function main() {
-  const dbOk = await connectDB()
+async function initDatabaseAndJobs() {
+  try {
+    const dbOk = await connectDB()
+    if (!dbOk) {
+      console.error('⚠️  Server is listening, but MongoDB is NOT connected — DB-backed routes will fail until connection succeeds.')
+      return
+    }
 
-  if (dbOk) {
     await seedAdmin()
     cron.schedule('* * * * *', async () => {
       try { await closeExpiredAuctions() }
       catch (e) { console.error('Cron error:', e.message) }
     })
-    console.log(`\n✅ Database ready`)
-    console.log(`   Admin → ${process.env.ADMIN_EMAIL || 'admin@scrapbid.in'} / ${process.env.ADMIN_PASSWORD || 'Admin@123456'}`)
+    console.log('\n✅ Database ready')
+    console.log(`   Admin → ${process.env.ADMIN_EMAIL || 'admin@scrapbid.in'}`)
+  } catch (err) {
+    console.error('❌ Database/startup initialization error:', err.message)
   }
-
-  httpServer.listen(PORT, () => {
-    console.log(`\n🚀 ScrapBid API  →  http://localhost:${PORT}`)
-    console.log(`   DB: ${dbOk ? 'Connected ✅' : 'NOT connected ❌  — registration/login will fail'}`)
-    console.log(`   Health: http://localhost:${PORT}/api/health\n`)
-  })
 }
 
-main().catch(console.error)
+function main() {
+  httpServer.on('error', (err) => {
+    console.error('❌ HTTP server error:', err.message)
+    process.exitCode = 1
+  })
+
+  // Open the HTTP + Socket.IO port immediately so platform port scanners (e.g. Render) succeed
+  httpServer.listen(PORT, HOST, () => {
+    console.log(`\n🚀 ScrapBid API  →  http://${HOST}:${PORT}`)
+    console.log(`   Health: http://${HOST}:${PORT}/api/health`)
+    console.log('   Connecting to MongoDB...\n')
+  })
+
+  // Connect to MongoDB Atlas and start background jobs without blocking port binding
+  void initDatabaseAndJobs()
+}
+
+main()
