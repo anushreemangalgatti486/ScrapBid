@@ -16,7 +16,12 @@ export const BACKEND_ORIGIN = RAW_API_URL.replace(/\/api\/?$/, '')
 export function getImageUrl(pathOrUrl, fallback = null) {
   if (!pathOrUrl || typeof pathOrUrl !== 'string') return fallback
   const trimmed = pathOrUrl.trim()
-  if (!trimmed) return fallback
+  if (!trimmed || trimmed === 'null' || trimmed === 'undefined') return fallback
+  if (/^blob:/i.test(trimmed)) return fallback
+
+  if (/^http:\/\/res\.cloudinary\.com\//i.test(trimmed)) {
+    return trimmed.replace(/^http:\/\//i, 'https://')
+  }
 
   // If already absolute or data URL, return as-is
   if (/^(https?:|\/\/|data:)/i.test(trimmed)) {

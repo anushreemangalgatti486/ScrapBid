@@ -120,10 +120,8 @@ router.post('/', protect, restrictTo('seller'), requireVerified, uploadMaterialI
       auctionStartDate, auctionEndDate, deliveryTerms,
     } = req.body
 
-    const images = []
-    if (req.files?.length) {
-      req.files.forEach(f => images.push(getFileUrl(f)))
-    }
+    const images = (req.files || []).map(f => getFileUrl(f)).filter(Boolean)
+    const imagePublicIds = (req.files || []).map(f => f.public_id).filter(Boolean)
 
     const now = new Date()
     const parseDate = (s) => {
@@ -141,6 +139,7 @@ router.post('/', protect, restrictTo('seller'), requireVerified, uploadMaterialI
     const material = await Material.create({
       name, category, materialType, grade, description, specifications,
       images,
+      imagePublicIds,
       quantity: +quantity, unit, location, stockAvailability,
       startingPrice: +startingPrice,
       minBidIncrement: +minBidIncrement || 100,

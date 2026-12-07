@@ -473,22 +473,31 @@ async function healAndReconcileTransactions(txns) {
       changed = true
     }
 
-    if (!tx.sellerPaymentInfo || !tx.sellerPaymentInfo.businessName) {
+    const needsPaymentInfo =
+      !tx.sellerPaymentInfo ||
+      !tx.sellerPaymentInfo.businessName ||
+      (!r.isCompleted && !tx.balancePaid && (!tx.sellerPaymentInfo.upiQrCodeUrl || !tx.sellerPaymentInfo.preferredMethod))
+
+    if (needsPaymentInfo) {
       try {
         const sellerId = tx.seller?._id || tx.seller
         if (sellerId) {
           const profile = await BusinessProfile.findOne({ user: sellerId }).lean()
           if (profile) {
-            tx.sellerPaymentInfo = {
-              businessName:      profile.businessName || '',
-              accountHolderName: profile.paymentPreferences?.accountHolderName || profile.authorizedPerson || '',
-              upiId:             profile.paymentPreferences?.upiId || '',
-              upiQrCodeUrl:      profile.paymentPreferences?.upiQrCodeUrl || '',
-              bankName:          profile.paymentPreferences?.bankName || '',
-              accountNumber:     profile.paymentPreferences?.accountNumber || '',
-              ifscCode:          profile.paymentPreferences?.ifscCode || '',
+            const nextInfo = {
+              preferredMethod:   profile.paymentPreferences?.preferredMethod || tx.sellerPaymentInfo?.preferredMethod || 'either',
+              businessName:      profile.businessName || tx.sellerPaymentInfo?.businessName || '',
+              accountHolderName: profile.paymentPreferences?.accountHolderName || profile.authorizedPerson || tx.sellerPaymentInfo?.accountHolderName || '',
+              upiId:             profile.paymentPreferences?.upiId || tx.sellerPaymentInfo?.upiId || '',
+              upiQrCodeUrl:      profile.paymentPreferences?.upiQrCodeUrl || tx.sellerPaymentInfo?.upiQrCodeUrl || '',
+              bankName:          profile.paymentPreferences?.bankName || tx.sellerPaymentInfo?.bankName || '',
+              accountNumber:     profile.paymentPreferences?.accountNumber || tx.sellerPaymentInfo?.accountNumber || '',
+              ifscCode:          profile.paymentPreferences?.ifscCode || tx.sellerPaymentInfo?.ifscCode || '',
             }
-            changed = true
+            if (JSON.stringify(tx.sellerPaymentInfo || {}) !== JSON.stringify(nextInfo)) {
+              tx.sellerPaymentInfo = nextInfo
+              changed = true
+            }
           }
         }
       } catch {}

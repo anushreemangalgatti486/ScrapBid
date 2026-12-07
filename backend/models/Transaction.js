@@ -230,6 +230,7 @@ const transactionSchema = new mongoose.Schema({
 
   // ── Seller Bank & UPI Preferences Snapshot at deal time ──
   sellerPaymentInfo: {
+    preferredMethod:   { type: String },
     businessName:      { type: String },
     accountHolderName: { type: String },
     upiId:             { type: String },

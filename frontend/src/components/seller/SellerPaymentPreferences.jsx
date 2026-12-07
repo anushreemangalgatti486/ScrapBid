@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useRef } from 'react'
 import { businessAPI } from '../../services/api'
+import { getImageUrl } from '../../utils/imageUrl'
 import {
   CreditCard,
   QrCode,
@@ -30,6 +31,8 @@ export default function SellerPaymentPreferences() {
   const [upiQrCodeUrl, setUpiQrCodeUrl] = useState('')
   const [qrFile, setQrFile] = useState(null)
   const [qrPreview, setQrPreview] = useState(null)
+  const [qrRemoved, setQrRemoved] = useState(false)
+  const [qrLoadError, setQrLoadError] = useState(false)
   const [upiError, setUpiError] = useState('')
   const fileInputRef = useRef(null)
 
@@ -42,16 +45,19 @@ export default function SellerPaymentPreferences() {
     try {
       const res = await businessAPI.getPaymentPreferences()
       const prefs = res.data?.paymentPreferences || {}
+      const savedQrUrl = prefs.upiQrCodeUrl || ''
+      const resolvedQr = savedQrUrl ? getImageUrl(savedQrUrl) : null
       setPreferredMethod(prefs.preferredMethod || 'either')
       setUpiId(prefs.upiId || '')
       setAccountHolderName(prefs.accountHolderName || '')
       setBankName(prefs.bankName || '')
       setAccountNumber(prefs.accountNumber || '')
       setIfscCode(prefs.ifscCode || '')
-      setUpiQrCodeUrl(prefs.upiQrCodeUrl || '')
-      if (prefs.upiQrCodeUrl) {
-        setQrPreview(prefs.upiQrCodeUrl)
-      }
+      setUpiQrCodeUrl(resolvedQr ? savedQrUrl : '')
+      setQrPreview(resolvedQr)
+      setQrFile(null)
+      setQrRemoved(false)
+      setQrLoadError(false)
     } catch (err) {
       toast.error('Failed to load payment preferences')
     } finally {
@@ -74,20 +80,37 @@ export default function SellerPaymentPreferences() {
 
     if (!file.type.startsWith('image/')) {
       toast.error('Please upload an image file (PNG, JPG, WEBP)')
+      e.target.value = ''
       return
     }
 
     if (file.size > 5 * 1024 * 1024) {
       toast.error('QR code image file must be less than 5MB')
+      e.target.value = ''
       return
     }
 
     setQrFile(file)
+    setQrRemoved(false)
+    setQrLoadError(false)
     const reader = new FileReader()
     reader.onload = () => {
       setQrPreview(reader.result)
     }
+    reader.onerror = () => {
+      toast.error('Failed to read selected QR image')
+    }
     reader.readAsDataURL(file)
+    e.target.value = ''
+  }
+
+  const handleRemoveQr = () => {
+    setQrFile(null)
+    setQrPreview(null)
+    setUpiQrCodeUrl('')
+    setQrRemoved(true)
+    setQrLoadError(false)
+    if (fileInputRef.current) fileInputRef.current.value = ''
   }
 
   const handleSave = async (e) => {
@@ -119,17 +142,22 @@ export default function SellerPaymentPreferences() {
 
       if (qrFile) {
         formData.append('qrCode', qrFile)
-      } else if (upiQrCodeUrl) {
+      } else if (qrRemoved) {
+        formData.append('removeQr', 'true')
+      } else if (upiQrCodeUrl && !/^(blob:|data:)/i.test(upiQrCodeUrl)) {
         formData.append('upiQrCodeUrl', upiQrCodeUrl)
       }
 
       const res = await businessAPI.updatePaymentPreferences(formData)
       toast.success('Payment preferences saved successfully!')
-      if (res.data?.paymentPreferences?.upiQrCodeUrl) {
-        setUpiQrCodeUrl(res.data.paymentPreferences.upiQrCodeUrl)
-        setQrPreview(res.data.paymentPreferences.upiQrCodeUrl)
-      }
+      const savedUrl = res.data?.paymentPreferences?.upiQrCodeUrl || ''
+      const resolvedUrl = savedUrl ? getImageUrl(savedUrl) : null
+      setUpiQrCodeUrl(resolvedUrl ? savedUrl : '')
+      setQrPreview(resolvedUrl)
       setQrFile(null)
+      setQrRemoved(false)
+      setQrLoadError(false)
+      if (fileInputRef.current) fileInputRef.current.value = ''
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to save payment preferences')
     } finally {
@@ -385,15 +413,24 @@ export default function SellerPaymentPreferences() {
 
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: 20, flexWrap: 'wrap' }}>
                 {qrPreview ? (
-                  <div style={{ position: 'relative', width: 140, height: 140, border: '2px solid #86efac', borderRadius: 12, overflow: 'hidden', background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    <img src={qrPreview} alt="UPI QR Code" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+                  <div style={{ position: 'relative', width: 140, height: 140, border: `2px solid ${qrLoadError ? '#fca5a5' : '#86efac'}`, borderRadius: 12, overflow: 'hidden', background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    {qrLoadError ? (
+                      <div style={{ padding: 10, textAlign: 'center', color: '#dc2626', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
+                        <AlertCircle size={22} />
+                        <span style={{ fontSize: '0.68rem', fontWeight: 600 }}>QR image unavailable. Re-upload image.</span>
+                      </div>
+                    ) : (
+                      <img
+                        src={qrPreview}
+                        alt="UPI QR Code"
+                        style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+                        onLoad={() => setQrLoadError(false)}
+                        onError={() => setQrLoadError(true)}
+                      />
+                    )}
                     <button
                       type="button"
-                      onClick={() => {
-                        setQrFile(null)
-                        setQrPreview(null)
-                        setUpiQrCodeUrl('')
-                      }}
+                      onClick={handleRemoveQr}
                       style={{
                         position: 'absolute',
                         top: 4,

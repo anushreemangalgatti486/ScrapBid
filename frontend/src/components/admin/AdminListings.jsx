@@ -1,9 +1,31 @@
 import React, { useEffect, useState } from 'react'
 import { adminAPI } from '../../services/api'
+import { getImageUrl } from '../../utils/imageUrl'
 import { Package, Trash2, Eye } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import { format } from 'date-fns'
+
+function ListingThumb({ src, alt }) {
+  const [failed, setFailed] = useState(false)
+  const resolved = !failed && src ? getImageUrl(src) : null
+  if (!resolved) {
+    return (
+      <div style={{ width: 38, height: 38, borderRadius: 8, background: 'var(--bg-secondary)', border: '1px solid var(--border-light)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)', flexShrink: 0 }}>
+        <Package size={16} />
+      </div>
+    )
+  }
+  return (
+    <img
+      src={resolved}
+      alt={alt || 'Material'}
+      loading="lazy"
+      onError={() => setFailed(true)}
+      style={{ width: 38, height: 38, borderRadius: 8, objectFit: 'cover', border: '1px solid var(--border-light)', flexShrink: 0 }}
+    />
+  )
+}
 
 export default function AdminListings({ setTitle }) {
   useEffect(() => setTitle('Listings'), [])
@@ -40,7 +62,12 @@ export default function AdminListings({ setTitle }) {
               <tr><td colSpan={7} style={{ textAlign: 'center', color: 'var(--text-muted)', padding: 40 }}>No listings found</td></tr>
             ) : listings.map(l => (
               <tr key={l._id}>
-                <td><strong>{l.name}</strong></td>
+                <td>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 160 }}>
+                    <ListingThumb src={l.images?.[0]} alt={l.name} />
+                    <strong>{l.name}</strong>
+                  </div>
+                </td>
                 <td>{l.seller?.businessName || '—'}</td>
                 <td>{l.category}</td>
                 <td>{l.quantity} {l.unit}</td>

@@ -24,33 +24,58 @@ const CLOUDINARY_UPLOAD_OPTIONS = {
   allowed_formats: ['jpg', 'jpeg', 'png', 'webp'],
   transformation: [{ width: 1200, height: 900, crop: 'limit', quality: 'auto' }],
 }
+const CLOUDINARY_QR_OPTIONS = {
+  folder: 'scrapbid/qr-codes',
+  resource_type: 'image',
+  allowed_formats: ['jpg', 'jpeg', 'png', 'webp'],
+  transformation: [{ width: 800, height: 800, crop: 'limit', quality: 'auto:best' }],
+}
+
+const cleanEnv = (val) => {
+  if (typeof val !== 'string') return ''
+  return val.trim().replace(/^(['"])(.*)\1$/, '$2').trim()
+}
+
+const isPlaceholder = (val, placeholders) => !val || placeholders.includes(val.toLowerCase())
 
 let cloudinaryConfigured = false
 let cloudinaryInstance   = null
 
-const {
-  CLOUDINARY_CLOUD_NAME,
-  CLOUDINARY_API_KEY,
-  CLOUDINARY_API_SECRET,
-} = process.env
+const CLOUDINARY_CLOUD_NAME = cleanEnv(process.env.CLOUDINARY_CLOUD_NAME)
+const CLOUDINARY_API_KEY    = cleanEnv(process.env.CLOUDINARY_API_KEY)
+const CLOUDINARY_API_SECRET = cleanEnv(process.env.CLOUDINARY_API_SECRET)
+const CLOUDINARY_URL        = cleanEnv(process.env.CLOUDINARY_URL)
 
-if (
-  CLOUDINARY_CLOUD_NAME && CLOUDINARY_CLOUD_NAME !== 'your_cloud_name' &&
-  CLOUDINARY_API_KEY    && CLOUDINARY_API_KEY    !== 'your_api_key' &&
-  CLOUDINARY_API_SECRET && CLOUDINARY_API_SECRET !== 'your_api_secret'
-) {
+const hasSplitCreds =
+  !isPlaceholder(CLOUDINARY_CLOUD_NAME, ['your_cloud_name', 'your_cloudinary_cloud_name']) &&
+  !isPlaceholder(CLOUDINARY_API_KEY, ['your_api_key', 'your_cloudinary_api_key']) &&
+  !isPlaceholder(CLOUDINARY_API_SECRET, ['your_api_secret', 'your_cloudinary_api_secret'])
+
+const hasCloudinaryUrl = CLOUDINARY_URL.startsWith('cloudinary://')
+
+if (hasSplitCreds || hasCloudinaryUrl) {
   try {
     const cloudinary = require('cloudinary').v2
-    cloudinary.config({ cloud_name: CLOUDINARY_CLOUD_NAME, api_key: CLOUDINARY_API_KEY, api_secret: CLOUDINARY_API_SECRET })
+    if (hasSplitCreds) {
+      cloudinary.config({
+        cloud_name: CLOUDINARY_CLOUD_NAME,
+        api_key: CLOUDINARY_API_KEY,
+        api_secret: CLOUDINARY_API_SECRET,
+        secure: true,
+      })
+    } else {
+      cloudinary.config({ secure: true })
+    }
 
     cloudinaryConfigured = true
     cloudinaryInstance   = cloudinary
-    console.log('✅ Cloudinary configured')
+    console.log('✅ Cloudinary v2 configured (secure HTTPS)')
   } catch (e) {
     console.log('⚠️  Cloudinary setup failed, using local storage:', e.message)
   }
 } else {
-  console.log('ℹ️  Cloudinary not configured — using local file storage for uploads')
+  const level = process.env.NODE_ENV === 'production' ? '⚠️ ' : 'ℹ️ '
+  console.log(`${level} Cloudinary not configured (set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET) — using local file storage for uploads`)
 }
 
 // Extract Cloudinary public_id from a file object, URL, or raw public_id
@@ -80,9 +105,9 @@ const deleteFromCloudinary = async (fileOrUrl) => {
   return cloudinaryInstance.uploader.destroy(publicId, { resource_type: 'image' })
 }
 
-const uploadBufferToCloudinary = (buffer) => new Promise((resolve, reject) => {
+const uploadBufferToCloudinary = (buffer, options = CLOUDINARY_UPLOAD_OPTIONS) => new Promise((resolve, reject) => {
   const uploadStream = cloudinaryInstance.uploader.upload_stream(
-    CLOUDINARY_UPLOAD_OPTIONS,
+    options,
     (error, result) => {
       if (error) return reject(error)
       if (!result || !result.secure_url) {
@@ -98,16 +123,23 @@ const uploadBufferToCloudinary = (buffer) => new Promise((resolve, reject) => {
   readable.pipe(uploadStream)
 })
 
+const isAllowedImageFile = (file) => {
+  const ext = path.extname(file.originalname || '').toLowerCase()
+  const mime = String(file.mimetype || '').toLowerCase()
+  const validMime = /^image\/(jpeg|jpg|png|webp)$/.test(mime)
+  const validExt = /^\.(jpeg|jpg|png|webp)$/.test(ext)
+  if (validMime && (validExt || !ext)) return true
+  if (validExt && mime === 'application/octet-stream') return true
+  return false
+}
+
 // ─── Exported middleware ──────────────────────────────────────────────────────
 
 const materialImageOptions = {
   limits: { fileSize: 5 * 1024 * 1024 }, // 5MB
   fileFilter: (req, file, cb) => {
-    const allowed = /jpeg|jpg|png|webp/
-    const ok = allowed.test(path.extname(file.originalname).toLowerCase()) &&
-               allowed.test(String(file.mimetype || '').toLowerCase())
-    if (ok) cb(null, true)
-    else    cb(new Error('Only image files are allowed'))
+    if (isAllowedImageFile(file)) cb(null, true)
+    else cb(new Error('Only JPG, PNG, and WEBP image files are allowed'))
   },
 }
 
@@ -195,26 +227,88 @@ exports.uploadEvidence = multer({
   },
 }).single('evidence')
 
-exports.uploadQrCode = multer({
-  storage: localDiskStorage,
+const qrImageOptions = {
   limits: { fileSize: 5 * 1024 * 1024 }, // 5MB
   fileFilter: (req, file, cb) => {
-    const allowed = /jpeg|jpg|png|webp/i
-    const ext = path.extname(file.originalname).toLowerCase()
-    const mime = file.mimetype.toLowerCase()
-    if (allowed.test(ext) && /image\/(jpeg|jpg|png|webp)/.test(mime)) {
+    if (isAllowedImageFile(file)) {
       cb(null, true)
     } else {
       cb(new Error('Only JPG, PNG and WEBP image files are allowed for QR Code.'))
     }
   },
-}).fields([{ name: 'qrCode', maxCount: 1 }, { name: 'image', maxCount: 1 }, { name: 'evidence', maxCount: 1 }])
+}
+
+const qrFields = [{ name: 'qrCode', maxCount: 1 }, { name: 'image', maxCount: 1 }, { name: 'evidence', maxCount: 1 }]
+
+const qrMemoryUpload = multer({
+  storage: multer.memoryStorage(),
+  ...qrImageOptions,
+}).fields(qrFields)
+
+const qrDiskUpload = multer({
+  storage: localDiskStorage,
+  ...qrImageOptions,
+}).fields(qrFields)
+
+exports.uploadQrCode = (req, res, next) => {
+  if (!cloudinaryConfigured) {
+    return qrDiskUpload(req, res, next)
+  }
+
+  qrMemoryUpload(req, res, async (err) => {
+    if (err) return next(err)
+
+    const allFiles = [
+      ...(req.files?.qrCode || []),
+      ...(req.files?.image || []),
+      ...(req.files?.evidence || []),
+    ]
+    if (allFiles.length === 0) return next()
+
+    const settled = await Promise.allSettled(
+      allFiles.map((file) => uploadBufferToCloudinary(file.buffer, CLOUDINARY_QR_OPTIONS))
+    )
+
+    const uploadedPublicIds = []
+    let firstError = null
+
+    settled.forEach((outcome, idx) => {
+      const file = allFiles[idx]
+      delete file.buffer
+
+      if (outcome.status === 'fulfilled') {
+        const result = outcome.value
+        file.secure_url = result.secure_url
+        file.path       = result.secure_url
+        file.filename   = result.public_id
+        file.public_id  = result.public_id
+        file.size       = result.bytes || file.size
+        uploadedPublicIds.push(result.public_id)
+      } else if (!firstError) {
+        firstError = outcome.reason instanceof Error
+          ? outcome.reason
+          : new Error(outcome.reason?.message || 'Cloudinary QR upload failed')
+      }
+    })
+
+    if (firstError) {
+      if (uploadedPublicIds.length > 0) {
+        await Promise.allSettled(uploadedPublicIds.map((id) => deleteFromCloudinary(id)))
+      }
+      return next(firstError)
+    }
+
+    return next()
+  })
+}
 
 // Helper: extract the public URL from an uploaded file object
 exports.getFileUrl = (file) => {
   if (!file) return null
-  if (file.secure_url) return file.secure_url
-  if (file.filename)   return `/uploads/${file.filename}`
+  if (file.secure_url) {
+    return String(file.secure_url).replace(/^http:\/\/res\.cloudinary\.com\//i, 'https://res.cloudinary.com/')
+  }
+  if (file.filename) return `/uploads/${file.filename}`
   return file.path
 }
 

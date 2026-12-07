@@ -98,6 +98,9 @@ function CameraCaptureModal({ isOpen, onClose, onPhotoCaptured }) {
       stream.getTracks().forEach((t) => t.stop())
       setStream(null)
     }
+    if (previewSrc && previewSrc.startsWith('blob:')) {
+      URL.revokeObjectURL(previewSrc)
+    }
     setCapturedBlob(null)
     setPreviewSrc(null)
   }
@@ -113,6 +116,9 @@ function CameraCaptureModal({ isOpen, onClose, onPhotoCaptured }) {
 
     canvas.toBlob((blob) => {
       if (!blob) return
+      if (previewSrc && previewSrc.startsWith('blob:')) {
+        URL.revokeObjectURL(previewSrc)
+      }
       setCapturedBlob(blob)
       setPreviewSrc(URL.createObjectURL(blob))
     }, 'image/jpeg', 0.9)
@@ -127,6 +133,9 @@ function CameraCaptureModal({ isOpen, onClose, onPhotoCaptured }) {
   }
 
   const handleRetake = () => {
+    if (previewSrc && previewSrc.startsWith('blob:')) {
+      URL.revokeObjectURL(previewSrc)
+    }
     setCapturedBlob(null)
     setPreviewSrc(null)
   }
@@ -250,6 +259,19 @@ export default function SellerAddMaterial({ setTitle }) {
   const [form, setForm] = useState(initForm)
   const [loading, setLoading] = useState(false)
   const [previewUrls, setPreviewUrls] = useState([])
+  const previewUrlsRef = useRef([])
+
+  useEffect(() => {
+    previewUrlsRef.current = previewUrls
+  }, [previewUrls])
+
+  useEffect(() => {
+    return () => {
+      previewUrlsRef.current.forEach((url) => {
+        if (url && url.startsWith('blob:')) URL.revokeObjectURL(url)
+      })
+    }
+  }, [])
 
   // Modal and Ref states for dual photo choices
   const [showCameraModal, setShowCameraModal] = useState(false)
@@ -287,7 +309,11 @@ export default function SellerAddMaterial({ setTitle }) {
 
   const removeImage = (i) => {
     setForm((f) => ({ ...f, images: f.images.filter((_, idx) => idx !== i) }))
-    setPreviewUrls((prev) => prev.filter((_, idx) => idx !== i))
+    setPreviewUrls((prev) => {
+      const target = prev[i]
+      if (target && target.startsWith('blob:')) URL.revokeObjectURL(target)
+      return prev.filter((_, idx) => idx !== i)
+    })
   }
 
   // Camera Option Trigger
@@ -381,6 +407,10 @@ export default function SellerAddMaterial({ setTitle }) {
       // Images
       form.images.forEach((img) => fd.append('images', img))
       await materialsAPI.create(fd)
+      previewUrlsRef.current.forEach((url) => {
+        if (url && url.startsWith('blob:')) URL.revokeObjectURL(url)
+      })
+      setPreviewUrls([])
       toast.success('Material listed successfully!')
       navigate('/seller/materials')
     } catch (err) {

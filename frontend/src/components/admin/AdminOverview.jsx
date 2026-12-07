@@ -13,6 +13,7 @@ import { format } from 'date-fns'
 import toast from 'react-hot-toast'
 import { adminAPI } from '../../services/api'
 import { useAuth } from '../../context/AuthContext'
+import { getImageUrl } from '../../utils/imageUrl'
 import './AdminComponents.css'
 
 // Reusable SVG Sparkline Component
@@ -757,8 +758,13 @@ export default function AdminOverview({ setTitle }) {
                       <td>
                         <div className="ad-user-name-cell">
                           <div className="ad-avatar-circle">
-                            {u.avatar ? (
-                              <img src={u.avatar} alt={u.name} className="ad-avatar-img" />
+                            {u.avatar && getImageUrl(u.avatar) ? (
+                              <img
+                                src={getImageUrl(u.avatar)}
+                                alt={u.name}
+                                className="ad-avatar-img"
+                                onError={(e) => { e.currentTarget.style.display = 'none' }}
+                              />
                             ) : (
                               initial
                             )}

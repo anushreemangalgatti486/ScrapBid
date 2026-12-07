@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react'
+import React, { useState, useRef, useEffect } from 'react'
 import {
   Banknote,
   Smartphone,
@@ -15,12 +15,12 @@ import {
 } from 'lucide-react'
 import { paymentAPI } from '../../services/api'
 import { getReconciled } from '../../utils/reconciledTransaction'
+import { getImageUrl } from '../../utils/imageUrl'
 import toast from 'react-hot-toast'
 
 export default function BuyerOfflinePaymentModal({ isOpen, onClose, tx, onPaymentSuccess }) {
-  if (!isOpen || !tx) return null
-
-  const sellerPref = tx.sellerPaymentPreference?.preferredMethod || 'either'
+  const sellerInfo = tx?.sellerPaymentInfo || tx?.sellerPaymentPreference || {}
+  const sellerPref = sellerInfo.preferredMethod || 'either'
   const defaultMethod = sellerPref === 'cash' ? 'cash' : (sellerPref === 'upi' ? 'upi' : 'upi')
 
   const [method, setMethod] = useState(defaultMethod)
@@ -29,15 +29,24 @@ export default function BuyerOfflinePaymentModal({ isOpen, onClose, tx, onPaymen
   const [copied, setCopied] = useState(false)
   const [file, setFile] = useState(null)
   const [filePreview, setFilePreview] = useState(null)
+  const [qrImgError, setQrImgError] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const fileInputRef = useRef(null)
+
+  const rawQrUrl = sellerInfo.upiQrCodeUrl || ''
+
+  useEffect(() => {
+    setQrImgError(false)
+  }, [tx?._id, rawQrUrl])
+
+  if (!isOpen || !tx) return null
 
   const r = getReconciled(tx)
   const remainingBalance = r.buyerOutstandingBalance
 
-  const upiId = tx.sellerPaymentPreference?.upiId || ''
-  const upiQrCodeUrl = tx.sellerPaymentPreference?.upiQrCodeUrl || ''
-  const payeeName = tx.sellerPaymentPreference?.accountHolderName || tx.seller?.businessName || tx.seller?.name || 'Seller'
+  const upiId = sellerInfo.upiId || ''
+  const upiQrCodeUrl = !qrImgError && rawQrUrl ? getImageUrl(rawQrUrl) : ''
+  const payeeName = sellerInfo.accountHolderName || sellerInfo.businessName || tx.seller?.businessName || tx.seller?.name || 'Seller'
 
   const handleCopyUpi = () => {
     if (!upiId) return
@@ -310,12 +319,26 @@ export default function BuyerOfflinePaymentModal({ isOpen, onClose, tx, onPaymen
                 </div>
 
                 {/* QR Code thumbnail if available */}
-                {upiQrCodeUrl && (
+                {(upiQrCodeUrl || (rawQrUrl && qrImgError)) && (
                   <div style={{ textAlign: 'center' }}>
                     <div style={{ width: 110, height: 110, border: '1px solid #cbd5e1', borderRadius: 10, background: '#fff', padding: 4, margin: '0 auto', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                      <img src={upiQrCodeUrl} alt="Seller UPI QR" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+                      {upiQrCodeUrl ? (
+                        <img
+                          src={upiQrCodeUrl}
+                          alt="Seller UPI QR"
+                          style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+                          onError={() => setQrImgError(true)}
+                        />
+                      ) : (
+                        <div style={{ color: '#64748b', fontSize: '0.68rem', padding: 6, textAlign: 'center' }}>
+                          <QrCode size={20} style={{ margin: '0 auto 4px' }} />
+                          QR unavailable
+                        </div>
+                      )}
                     </div>
-                    <span style={{ fontSize: '0.68rem', color: '#64748b', marginTop: 4, display: 'block' }}>Scan to Pay</span>
+                    <span style={{ fontSize: '0.68rem', color: '#64748b', marginTop: 4, display: 'block' }}>
+                      {upiQrCodeUrl ? 'Scan to Pay' : 'Use UPI ID'}
+                    </span>
                   </div>
                 )}
               </div>

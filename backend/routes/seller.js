@@ -256,6 +256,7 @@ router.post('/materials', requireVerified, uploadMaterialImages, async (req, res
     } = req.body
 
     const images = (req.files || []).map(f => getFileUrl(f)).filter(Boolean)
+    const imagePublicIds = (req.files || []).map(f => f.public_id).filter(Boolean)
 
     const now = new Date()
     // Treat naive datetime strings (from datetime-local inputs) as UTC
@@ -275,6 +276,7 @@ router.post('/materials', requireVerified, uploadMaterialImages, async (req, res
     const material = await Material.create({
       name, category, materialType, grade, description, specifications,
       images,
+      imagePublicIds,
       quantity: +quantity, unit, location, stockAvailability,
       startingPrice: +startingPrice,
       minBidIncrement: +(minBidIncrement || 100),

@@ -439,6 +439,7 @@ router.post('/:id/weight/confirm', protect, async (req, res) => {
       const profile = await BusinessProfile.findOne({ user: sellerId })
       if (profile) {
         tx.sellerPaymentInfo = {
+          preferredMethod:   profile.paymentPreferences?.preferredMethod || 'either',
           businessName:      profile.businessName || '',
           accountHolderName: profile.paymentPreferences?.accountHolderName || profile.authorizedPerson || '',
           upiId:             profile.paymentPreferences?.upiId || '',

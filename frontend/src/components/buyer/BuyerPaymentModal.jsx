@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react'
+import React, { useState, useRef, useEffect } from 'react'
 import {
   X,
   CreditCard,
@@ -19,6 +19,7 @@ import {
 } from 'lucide-react'
 import { paymentAPI } from '../../services/api'
 import { getReconciled } from '../../utils/reconciledTransaction'
+import { getImageUrl } from '../../utils/imageUrl'
 import toast from 'react-hot-toast'
 
 // Helper to load Razorpay checkout script dynamically
@@ -38,8 +39,6 @@ function loadRazorpayScript() {
 }
 
 export default function BuyerPaymentModal({ isOpen, onClose, tx, onPaymentSuccess }) {
-  if (!isOpen || !tx) return null
-
   const [paymentMethod, setPaymentMethod] = useState('upi') // 'upi' | 'bank_transfer' | 'cash'
   const [upiApp, setUpiApp] = useState('gpay') // 'gpay' | 'phonepe' | 'paytm' | 'bhim' | 'qr'
   const [submitting, setSubmitting] = useState(false)
@@ -50,6 +49,7 @@ export default function BuyerPaymentModal({ isOpen, onClose, tx, onPaymentSucces
   const [transferType, setTransferType] = useState('IMPS')
   const [bankFile, setBankFile] = useState(null)
   const [bankFilePreview, setBankFilePreview] = useState(null)
+  const [qrImgError, setQrImgError] = useState(false)
 
   // Cash Form state
   const [cashNotes, setCashNotes] = useState('Cash handed over in full at scrap yard after physical weighment.')
@@ -57,6 +57,14 @@ export default function BuyerPaymentModal({ isOpen, onClose, tx, onPaymentSucces
   // Clipboard copy state
   const [copiedField, setCopiedField] = useState(null)
   const fileInputRef = useRef(null)
+
+  const rawSellerQrUrl = tx?.sellerPaymentInfo?.upiQrCodeUrl || ''
+
+  useEffect(() => {
+    setQrImgError(false)
+  }, [tx?._id, rawSellerQrUrl])
+
+  if (!isOpen || !tx) return null
 
   // Single-source-of-truth values from backend reconciled record
   const r = getReconciled(tx)
@@ -83,7 +91,7 @@ export default function BuyerPaymentModal({ isOpen, onClose, tx, onPaymentSucces
   const sellerName = tx.seller?.businessName || tx.seller?.name || sellerInfo.businessName || 'Verified Scrap Seller'
   const sellerAccountHolder = sellerInfo.accountHolderName || sellerName
   const sellerUpiId = sellerInfo.upiId || ''
-  const sellerQrUrl = sellerInfo.upiQrCodeUrl || ''
+  const sellerQrUrl = !qrImgError && rawSellerQrUrl ? getImageUrl(rawSellerQrUrl) : ''
   const sellerBankName = sellerInfo.bankName || 'State Bank of India'
   const sellerAccountNum = sellerInfo.accountNumber || '382901239845'
   const sellerIfsc = sellerInfo.ifscCode || 'SBIN0004521'
@@ -643,12 +651,26 @@ export default function BuyerPaymentModal({ isOpen, onClose, tx, onPaymentSucces
               )}
 
               {/* QR Code if present */}
-              {sellerQrUrl && (
+              {(sellerQrUrl || (rawSellerQrUrl && qrImgError)) && (
                 <div style={{ textAlign: 'center', marginBottom: 14, padding: 10, background: '#ffffff', borderRadius: 8, border: '1px solid #cbd5e1' }}>
-                  <img src={sellerQrUrl} alt="Seller UPI QR" style={{ width: 140, height: 140, margin: '0 auto', objectFit: 'contain' }} />
-                  <p style={{ margin: '6px 0 0', fontSize: '0.75rem', color: '#64748b' }}>
-                    Scan with Google Pay, PhonePe, or Paytm
-                  </p>
+                  {sellerQrUrl ? (
+                    <>
+                      <img
+                        src={sellerQrUrl}
+                        alt="Seller UPI QR"
+                        style={{ width: 140, height: 140, margin: '0 auto', objectFit: 'contain' }}
+                        onError={() => setQrImgError(true)}
+                      />
+                      <p style={{ margin: '6px 0 0', fontSize: '0.75rem', color: '#64748b' }}>
+                        Scan with Google Pay, PhonePe, or Paytm
+                      </p>
+                    </>
+                  ) : (
+                    <div style={{ padding: '12px 8px', color: '#64748b', fontSize: '0.78rem' }}>
+                      <QrCode size={24} style={{ margin: '0 auto 6px' }} />
+                      <div>QR image unavailable. {sellerUpiId ? 'Use the Seller UPI ID above or Razorpay UPI below.' : 'Please use Razorpay UPI below.'}</div>
+                    </div>
+                  )}
                 </div>
               )}
 

@@ -516,10 +516,11 @@ export default function BuyerTransactions({ setTitle }) {
                   title="Click to toggle details"
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 0, flex: 1 }}>
-                    {tx.material?.images?.[0] ? (
+                    {tx.material?.images?.[0] && getImageUrl(tx.material.images[0]) ? (
                       <img
                         src={getImageUrl(tx.material.images[0])}
                         alt={tx.material?.name || 'Lot'}
+                        onError={(e) => { e.currentTarget.style.display = 'none' }}
                         style={{
                           width: 48,
                           height: 48,
