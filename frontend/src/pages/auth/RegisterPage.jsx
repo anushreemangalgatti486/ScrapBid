@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
-import { Users, Truck, ArrowLeft, CheckCircle2, ShieldCheck, AlertCircle, Circle } from 'lucide-react'
+import { Users, Truck, ArrowLeft, CheckCircle2, ShieldCheck, AlertCircle } from 'lucide-react'
 import AnimatedText from '../../components/ui/animated-text'
 import { PasswordInput } from '@/components/ui/password-input'
 import {
@@ -12,7 +12,6 @@ import {
   validatePersonName,
   validateTextLength,
   validatePassword,
-  evaluatePasswordRules,
 } from '../../utils/validation'
 import toast from 'react-hot-toast'
 import './AuthPages.css'
@@ -23,15 +22,12 @@ export default function RegisterPage() {
   const { register } = useAuth()
 
   const [role,    setRole]    = useState(searchParams.get('role') || 'buyer')
-  const [pwdTouched, setPwdTouched] = useState(false)
   const [loading, setLoading] = useState(false)
   const [errors,  setErrors]  = useState({})
   const [form,    setForm]    = useState({
     name: '', email: '', phone: '', password: '', confirmPassword: '',
     businessName: '', businessType: '',
   })
-
-  const passwordEval = evaluatePasswordRules(form.password)
 
   const setFieldError = (k, msg) => setErrors(prev => {
     if (!msg && !prev[k]) return prev
@@ -45,7 +41,7 @@ export default function RegisterPage() {
     const val = e.target.value
     setForm(f => ({ ...f, [k]: val }))
     if (k === 'password') {
-      if (errors.password || val.length > 0) {
+      if (errors.password) {
         setFieldError('password', validatePassword(val, { required: true }))
       }
       if (form.confirmPassword || errors.confirmPassword) {
@@ -96,7 +92,6 @@ export default function RegisterPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-    setPwdTouched(true)
     const errs = validateAll()
     setErrors(errs)
     if (Object.keys(errs).length > 0) {
@@ -322,35 +317,12 @@ export default function RegisterPage() {
                 placeholder="8–64 chars with uppercase, lowercase, digit & symbol"
                 value={form.password}
                 onValueChange={(val) => set('password')({ target: { value: val } })}
-                onBlur={() => {
-                  setPwdTouched(true)
-                  setFieldError('password', validatePassword(form.password, { required: true }))
-                }}
+                onBlur={() => setFieldError('password', validatePassword(form.password, { required: true }))}
                 aria-invalid={Boolean(errors.password)}
                 required
                 autoComplete="new-password"
               />
               {errors.password && <span className="form-error" role="alert"><AlertCircle size={12} style={{ flexShrink: 0, marginTop: 2 }} /> {errors.password}</span>}
-
-              {/* Live Password Requirements Checklist */}
-              <div className="password-strength-wrap" aria-live="polite">
-                <ul className="password-req-list">
-                  {passwordEval.rules.map((rule) => {
-                    const showFail = (pwdTouched || form.password.length > 0) && !rule.met
-                    return (
-                      <li
-                        key={rule.key}
-                        className={`password-req-item ${rule.met ? 'met' : showFail ? 'unmet-active' : ''}`}
-                        data-rule={rule.key}
-                        data-met={String(rule.met)}
-                      >
-                        {rule.met ? <CheckCircle2 size={13} /> : <Circle size={13} />}
-                        <span>{rule.label}</span>
-                      </li>
-                    )
-                  })}
-                </ul>
-              </div>
             </div>
 
             <div className="form-group">
