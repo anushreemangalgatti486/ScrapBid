@@ -7,31 +7,48 @@ const { signToken, sendTokenResponse } = require('../utils/jwt')
 const { sendPasswordResetEmail } = require('../utils/email')
 const { protect } = require('../middleware/auth')
 const { verifyFirebaseIdToken, isAuthInitialized, syncStatsToFirestore } = require('../utils/firebase')
+const { validateMobileNumber, validatePersonName, validateEmail, validatePassword, collapseSpaces } = require('../utils/validators')
 
 /* ── helpers ── */
-const isValidEmail = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)
+const isValidEmail = (e) => !validateEmail(e, { required: true })
 const sanitiseStr  = (s) => (typeof s === 'string' ? s.trim().slice(0, 200) : '')
 
 // POST /api/auth/register
 router.post('/register', async (req, res) => {
   try {
-    const name         = sanitiseStr(req.body.name)
-    const email        = sanitiseStr(req.body.email).toLowerCase()
-    const phone        = sanitiseStr(req.body.phone)
-    const password     = typeof req.body.password === 'string' ? req.body.password : ''
-    const role         = sanitiseStr(req.body.role).toLowerCase()
-    const businessName = sanitiseStr(req.body.businessName)
-    const businessType = sanitiseStr(req.body.businessType)
+    const name            = collapseSpaces(sanitiseStr(req.body.name))
+    const email           = sanitiseStr(req.body.email).toLowerCase()
+    const phone           = sanitiseStr(req.body.phone)
+    const password        = typeof req.body.password === 'string' ? req.body.password : ''
+    const confirmPassword = typeof req.body.confirmPassword === 'string' ? req.body.confirmPassword : undefined
+    const role            = sanitiseStr(req.body.role).toLowerCase()
+    const businessName    = collapseSpaces(sanitiseStr(req.body.businessName))
+    const businessType    = sanitiseStr(req.body.businessType)
 
     if (!['buyer', 'seller'].includes(role)) {
       return res.status(400).json({ message: 'Invalid role for registration' })
     }
-    if (!name)               return res.status(400).json({ message: 'Name is required' })
-    if (!email)              return res.status(400).json({ message: 'Email is required' })
-    if (!isValidEmail(email)) return res.status(400).json({ message: 'Invalid email address' })
-    if (!password)           return res.status(400).json({ message: 'Password is required' })
-    if (password.length < 8) return res.status(400).json({ message: 'Password must be at least 8 characters' })
-    if (password.length > 128) return res.status(400).json({ message: 'Password is too long' })
+    const errors = {}
+    const nameErr = validatePersonName(name, { required: true, label: 'Full name' })
+    if (nameErr) errors.name = nameErr
+    const emailErr = validateEmail(email, { required: true })
+    if (emailErr) errors.email = emailErr
+    if (phone) {
+      const phoneErr = validateMobileNumber(phone, { required: false })
+      if (phoneErr) errors.phone = phoneErr
+    }
+    if (businessName && businessName.length < 2) {
+      errors.businessName = 'Business name must be at least 2 characters.'
+    }
+    const passwordErr = validatePassword(password, { required: true })
+    if (passwordErr) errors.password = passwordErr
+    if (confirmPassword !== undefined && confirmPassword !== password) {
+      errors.confirmPassword = 'Passwords do not match.'
+    }
+
+    if (Object.keys(errors).length > 0) {
+      return res.status(400).json({ message: Object.values(errors)[0], errors })
+    }
 
     const exists = await User.findOne({ email })
     if (exists) return res.status(409).json({ message: 'Email already registered' })

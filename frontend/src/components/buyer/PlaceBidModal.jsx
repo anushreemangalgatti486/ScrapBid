@@ -12,29 +12,48 @@ export default function PlaceBidModal({ material, myCurrentBid, onClose, onBidSu
 
   const [amount, setAmount] = useState(minimumBid);
   const [submitting, setSubmitting] = useState(false);
+  const [bidError, setBidError] = useState('');
 
+  const numericAmount = Number(amount);
   const quantity = Number(material.quantity) || 1;
-  const totalEstimatedCost = amount * quantity;
+  const totalEstimatedCost = (Number.isFinite(numericAmount) && numericAmount > 0 ? numericAmount : 0) * quantity;
+
+  const validateAmount = (val) => {
+    const parsed = Number(val);
+    if (val === '' || val === null || val === undefined || !Number.isFinite(parsed)) {
+      return 'Please enter a valid bid amount';
+    }
+    if (parsed < minimumBid) {
+      return `Minimum acceptable bid is ₹${minimumBid.toLocaleString()}`;
+    }
+    return '';
+  };
 
   const handleIncrement = (inc) => {
-    setAmount(prev => Math.max(minimumBid, prev + inc));
+    const base = Number.isFinite(numericAmount) ? numericAmount : minimumBid;
+    const next = Math.max(minimumBid, base + inc);
+    setAmount(next);
+    setBidError('');
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (amount < minimumBid) {
-      toast.error(`Minimum acceptable bid is ₹${minimumBid.toLocaleString()}`);
+    const err = validateAmount(amount);
+    if (err) {
+      setBidError(err);
+      toast.error(err);
       return;
     }
 
+    setBidError('');
     setSubmitting(true);
     try {
-      const res = await bidsAPI.place(material._id, amount);
-      toast.success(`Success! Bid of ₹${amount.toLocaleString()}/${material.unit || 'unit'} placed.`);
+      const res = await bidsAPI.place(material._id, numericAmount);
+      toast.success(`Success! Bid of ₹${numericAmount.toLocaleString()}/${material.unit || 'unit'} placed.`);
       if (onBidSuccess) {
         onBidSuccess({
           materialId: material._id,
-          newBidAmount: amount,
+          newBidAmount: numericAmount,
           bid: res.data?.bid,
         });
       }
@@ -61,7 +80,7 @@ export default function PlaceBidModal({ material, myCurrentBid, onClose, onBidSu
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="bid-modal-body">
+        <form onSubmit={handleSubmit} className="bid-modal-body" noValidate>
           <div className="bid-modal-lot-summary">
             <div>
               <div style={{ fontSize: '0.74rem', color: 'var(--sb-text-muted)' }}>Current Top Bid</div>
@@ -89,16 +108,22 @@ export default function PlaceBidModal({ material, myCurrentBid, onClose, onBidSu
               <span className="bid-modal-currency-prefix">₹</span>
               <input
                 type="number"
-                className="bid-modal-input"
+                className={`bid-modal-input ${bidError ? 'form-input-error' : ''}`}
                 min={minimumBid}
                 step={increment}
                 value={amount}
-                onChange={e => setAmount(Number(e.target.value))}
+                onChange={e => {
+                  const val = e.target.value;
+                  setAmount(val);
+                  setBidError(validateAmount(val));
+                }}
+                aria-invalid={Boolean(bidError)}
                 autoFocus
                 required
               />
               <span className="bid-modal-unit-tag">/{material.unit || 'unit'}</span>
             </div>
+            {bidError && <div className="form-error">{bidError}</div>}
 
             <div className="bid-quick-increments">
               <button type="button" className="quick-inc-btn" onClick={() => handleIncrement(increment)}>
@@ -124,14 +149,14 @@ export default function PlaceBidModal({ material, myCurrentBid, onClose, onBidSu
           <button
             type="submit"
             className="bid-modal-submit-btn"
-            disabled={submitting || amount < minimumBid}
+            disabled={submitting}
           >
             {submitting ? (
               <span>Submitting Bid to Engine...</span>
             ) : (
               <>
                 <Gavel size={18} />
-                <span>Confirm Bid of ₹{amount.toLocaleString()}/{material.unit || 'unit'}</span>
+                <span>Confirm Bid of ₹{(Number.isFinite(numericAmount) ? numericAmount : 0).toLocaleString()}/{material.unit || 'unit'}</span>
               </>
             )}
           </button>

@@ -16,6 +16,7 @@ import {
 import { paymentAPI } from '../../services/api'
 import { getReconciled } from '../../utils/reconciledTransaction'
 import { getImageUrl } from '../../utils/imageUrl'
+import { validateUtrReference } from '../../utils/validation'
 import toast from 'react-hot-toast'
 
 export default function BuyerOfflinePaymentModal({ isOpen, onClose, tx, onPaymentSuccess }) {
@@ -30,6 +31,7 @@ export default function BuyerOfflinePaymentModal({ isOpen, onClose, tx, onPaymen
   const [file, setFile] = useState(null)
   const [filePreview, setFilePreview] = useState(null)
   const [qrImgError, setQrImgError] = useState(false)
+  const [utrError, setUtrError] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const fileInputRef = useRef(null)
 
@@ -37,6 +39,7 @@ export default function BuyerOfflinePaymentModal({ isOpen, onClose, tx, onPaymen
 
   useEffect(() => {
     setQrImgError(false)
+    setUtrError('')
   }, [tx?._id, rawQrUrl])
 
   if (!isOpen || !tx) return null
@@ -84,11 +87,14 @@ export default function BuyerOfflinePaymentModal({ isOpen, onClose, tx, onPaymen
     e?.preventDefault()
 
     if (method === 'upi') {
-      if (!transactionRef || transactionRef.trim().length < 4) {
-        toast.error('Please enter a valid UPI transaction reference / UTR number (at least 4 digits)')
+      const err = validateUtrReference(transactionRef, { required: true })
+      if (err) {
+        setUtrError(err)
+        toast.error(err)
         return
       }
     }
+    setUtrError('')
 
     setSubmitting(true)
     try {
@@ -350,12 +356,21 @@ export default function BuyerOfflinePaymentModal({ isOpen, onClose, tx, onPaymen
                 </label>
                 <input
                   type="text"
-                  className="form-input"
+                  className={`form-input ${utrError ? 'form-input-error' : ''}`}
                   placeholder="e.g. 432198765432 (12-digit UTR from your bank/app)"
                   value={transactionRef}
-                  onChange={e => setTransactionRef(e.target.value)}
+                  onChange={e => {
+                    const cleaned = e.target.value.replace(/\s+/g, '')
+                    setTransactionRef(cleaned)
+                    if (utrError || e.target.value !== cleaned) {
+                      setUtrError(e.target.value !== cleaned ? 'Spaces are not allowed in UTR / transaction reference' : validateUtrReference(cleaned, { required: true }))
+                    }
+                  }}
+                  onBlur={() => setUtrError(validateUtrReference(transactionRef, { required: true }))}
+                  aria-invalid={Boolean(utrError)}
                   style={{ height: 38, fontSize: '0.85rem' }}
                 />
+                {utrError && <div className="form-error">{utrError}</div>}
                 <span style={{ fontSize: '0.72rem', color: '#64748b', marginTop: 4, display: 'block' }}>
                   Locate the 12-digit UPI Ref/UTR in your Google Pay, PhonePe, Paytm or BHIM receipt.
                 </span>

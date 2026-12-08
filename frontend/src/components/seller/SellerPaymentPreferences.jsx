@@ -2,6 +2,18 @@ import React, { useEffect, useState, useRef } from 'react'
 import { businessAPI } from '../../services/api'
 import { getImageUrl } from '../../utils/imageUrl'
 import {
+  sanitizeAccountHolderInput,
+  sanitizeUpiInput,
+  sanitizeDigitsNoTruncate,
+  sanitizeIfscInput,
+  collapseSpaces,
+  validateAccountHolderName,
+  validateUpiId,
+  validateBankName,
+  validateAccountNumber,
+  validateIfscCode,
+} from '../../utils/validation'
+import {
   CreditCard,
   QrCode,
   Smartphone,
@@ -17,8 +29,6 @@ import {
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 
-const UPI_REGEX = /^[\w.\-_]{2,256}@[a-zA-Z]{2,64}$/
-
 export default function SellerPaymentPreferences() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -33,7 +43,7 @@ export default function SellerPaymentPreferences() {
   const [qrPreview, setQrPreview] = useState(null)
   const [qrRemoved, setQrRemoved] = useState(false)
   const [qrLoadError, setQrLoadError] = useState(false)
-  const [upiError, setUpiError] = useState('')
+  const [errors, setErrors] = useState({})
   const fileInputRef = useRef(null)
 
   useEffect(() => {
@@ -58,6 +68,7 @@ export default function SellerPaymentPreferences() {
       setQrFile(null)
       setQrRemoved(false)
       setQrLoadError(false)
+      setErrors({})
     } catch (err) {
       toast.error('Failed to load payment preferences')
     } finally {
@@ -65,13 +76,78 @@ export default function SellerPaymentPreferences() {
     }
   }
 
-  const handleUpiChange = (val) => {
-    setUpiId(val)
-    if (val.trim() && !UPI_REGEX.test(val.trim())) {
-      setUpiError('Enter a valid UPI ID (e.g. yourname@okhdfcbank or business@upi)')
-    } else {
-      setUpiError('')
+  const validatePaymentField = (field, value, overrides = {}) => {
+    const anyBankFilled = Boolean(
+      (overrides.bankName ?? bankName).trim() ||
+      (overrides.accountNumber ?? accountNumber).trim() ||
+      (overrides.ifscCode ?? ifscCode).trim()
+    )
+    switch (field) {
+      case 'accountHolderName':
+        return value.trim() ? validateAccountHolderName(value, { required: false }) : ''
+      case 'upiId':
+        return value.trim() ? validateUpiId(value, { required: false }) : ''
+      case 'bankName':
+        return validateBankName(value, { required: anyBankFilled })
+      case 'accountNumber':
+        return validateAccountNumber(value, { required: anyBankFilled })
+      case 'ifscCode':
+        return validateIfscCode(value, { required: anyBankFilled })
+      default:
+        return ''
     }
+  }
+
+  const handleAccountHolderChange = (raw) => {
+    const { value, hadInvalidChars } = sanitizeAccountHolderInput(raw)
+    setAccountHolderName(value)
+    setErrors(prev => ({
+      ...prev,
+      accountHolderName: hadInvalidChars
+        ? 'Account holder name can contain letters and spaces only'
+        : validatePaymentField('accountHolderName', value),
+    }))
+  }
+
+  const handleUpiChange = (raw) => {
+    const { value, hadSpaces } = sanitizeUpiInput(raw)
+    setUpiId(value)
+    setErrors(prev => ({
+      ...prev,
+      upiId: hadSpaces
+        ? 'UPI ID cannot contain spaces'
+        : (value ? validateUpiId(value, { required: false }) : ''),
+    }))
+  }
+
+  const handleBankNameChange = (raw) => {
+    setBankName(raw)
+    setErrors(prev => ({
+      ...prev,
+      bankName: prev.bankName ? validatePaymentField('bankName', raw, { bankName: raw }) : '',
+    }))
+  }
+
+  const handleAccountNumberChange = (raw) => {
+    const { value, hadInvalidChars } = sanitizeDigitsNoTruncate(raw)
+    setAccountNumber(value)
+    setErrors(prev => ({
+      ...prev,
+      accountNumber: hadInvalidChars
+        ? 'Account number accepts digits (0-9) only'
+        : (value ? validateAccountNumber(value, { required: true }) : validatePaymentField('accountNumber', value, { accountNumber: value })),
+    }))
+  }
+
+  const handleIfscChange = (raw) => {
+    const { value, hadInvalidChars } = sanitizeIfscInput(raw)
+    setIfscCode(value)
+    setErrors(prev => ({
+      ...prev,
+      ifscCode: hadInvalidChars
+        ? 'IFSC code can contain uppercase letters and digits only (no spaces or symbols)'
+        : (value ? validateIfscCode(value, { required: true }) : validatePaymentField('ifscCode', value, { ifscCode: value })),
+    }))
   }
 
   const handleQrFileSelect = (e) => {
@@ -116,29 +192,51 @@ export default function SellerPaymentPreferences() {
   const handleSave = async (e) => {
     e?.preventDefault()
 
-    // Validation
-    if (preferredMethod === 'upi') {
-      if (!upiId.trim() && !qrFile && !upiQrCodeUrl) {
-        toast.error('Please enter a UPI ID or upload a QR Code for UPI Only settlement')
-        return
+    const cleanHolder = collapseSpaces(accountHolderName)
+    const cleanUpi = upiId.trim()
+    const cleanBank = collapseSpaces(bankName)
+    const cleanAcc = accountNumber.trim()
+    const cleanIfsc = ifscCode.trim().toUpperCase()
+    setAccountHolderName(cleanHolder)
+    setBankName(cleanBank)
+    setIfscCode(cleanIfsc)
+
+    const nextErrors = {}
+    if (preferredMethod !== 'cash') {
+      if (preferredMethod === 'upi' && !cleanUpi && !qrFile && !upiQrCodeUrl) {
+        nextErrors.upiId = 'Enter a valid UPI ID or upload a QR code for UPI Only settlement'
+      }
+      if (cleanHolder) {
+        nextErrors.accountHolderName = validateAccountHolderName(cleanHolder, { required: false })
+      }
+      if (cleanUpi) {
+        nextErrors.upiId = validateUpiId(cleanUpi, { required: false })
+      }
+      const anyBankFilled = Boolean(cleanBank || cleanAcc || cleanIfsc)
+      if (anyBankFilled) {
+        nextErrors.bankName = validateBankName(cleanBank, { required: true })
+        nextErrors.accountNumber = validateAccountNumber(cleanAcc, { required: true })
+        nextErrors.ifscCode = validateIfscCode(cleanIfsc, { required: true })
       }
     }
 
-    if (upiId.trim() && !UPI_REGEX.test(upiId.trim())) {
-      setUpiError('Invalid UPI ID format')
-      toast.error('Please enter a valid UPI ID before saving')
+    const firstErr = Object.values(nextErrors).find(Boolean)
+    if (firstErr) {
+      setErrors(nextErrors)
+      toast.error(firstErr)
       return
     }
 
+    setErrors({})
     setSaving(true)
     try {
       const formData = new FormData()
       formData.append('preferredMethod', preferredMethod)
-      formData.append('upiId', upiId.trim())
-      formData.append('accountHolderName', accountHolderName.trim())
-      formData.append('bankName', bankName.trim())
-      formData.append('accountNumber', accountNumber.trim())
-      formData.append('ifscCode', ifscCode.trim())
+      formData.append('upiId', cleanUpi)
+      formData.append('accountHolderName', cleanHolder)
+      formData.append('bankName', cleanBank)
+      formData.append('accountNumber', cleanAcc)
+      formData.append('ifscCode', cleanIfsc)
 
       if (qrFile) {
         formData.append('qrCode', qrFile)
@@ -159,6 +257,9 @@ export default function SellerPaymentPreferences() {
       setQrLoadError(false)
       if (fileInputRef.current) fileInputRef.current.value = ''
     } catch (err) {
+      if (err.response?.data?.errors) {
+        setErrors(prev => ({ ...prev, ...err.response.data.errors }))
+      }
       toast.error(err.response?.data?.message || 'Failed to save payment preferences')
     } finally {
       setSaving(false)
@@ -216,7 +317,7 @@ export default function SellerPaymentPreferences() {
         </div>
       </div>
 
-      <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+      <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: 20 }} noValidate>
         {/* Preferred Payment Method Cards */}
         <div>
           <label style={{ fontSize: '0.875rem', fontWeight: 700, display: 'block', marginBottom: 10, color: 'var(--text-primary)' }}>
@@ -317,25 +418,35 @@ export default function SellerPaymentPreferences() {
             </div>
 
             <div className="grid-2" style={{ gap: 16 }}>
-              {/* Account Holder / Business Display Name */}
+              {/* Account Holder Name */}
               <div>
                 <label className="form-label" style={{ fontWeight: 600, fontSize: '0.825rem' }}>
-                  Account Holder / Business Display Name
+                  Account Holder Name
                 </label>
                 <div style={{ position: 'relative' }}>
                   <Building size={16} style={{ position: 'absolute', left: 12, top: 12, color: 'var(--text-muted)' }} />
                   <input
                     type="text"
-                    className="form-input"
+                    className={`form-input ${errors.accountHolderName ? 'form-input-error' : ''}`}
                     style={{ paddingLeft: 36 }}
-                    placeholder="e.g. Scrap Enterprises Pvt Ltd"
+                    placeholder="e.g. Ramesh Kumar"
                     value={accountHolderName}
-                    onChange={e => setAccountHolderName(e.target.value)}
+                    onChange={e => handleAccountHolderChange(e.target.value)}
+                    onBlur={() => {
+                      const clean = collapseSpaces(accountHolderName)
+                      setAccountHolderName(clean)
+                      setErrors(prev => ({ ...prev, accountHolderName: validatePaymentField('accountHolderName', clean) }))
+                    }}
+                    aria-invalid={Boolean(errors.accountHolderName)}
                   />
                 </div>
-                <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: 4, display: 'block' }}>
-                  Displayed to buyers so they verify the payee name before transferring.
-                </span>
+                {errors.accountHolderName ? (
+                  <div className="form-error">{errors.accountHolderName}</div>
+                ) : (
+                  <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: 4, display: 'block' }}>
+                    Letters and spaces only. Displayed to buyers so they verify the payee name.
+                  </span>
+                )}
               </div>
 
               {/* UPI ID */}
@@ -347,17 +458,17 @@ export default function SellerPaymentPreferences() {
                   <Smartphone size={16} style={{ position: 'absolute', left: 12, top: 12, color: 'var(--text-muted)' }} />
                   <input
                     type="text"
-                    className={`form-input ${upiError ? 'form-input-error' : ''}`}
+                    className={`form-input ${errors.upiId ? 'form-input-error' : ''}`}
                     style={{ paddingLeft: 36 }}
                     placeholder="e.g. 9876543210@paytm or scrapenterprise@okaxis"
                     value={upiId}
                     onChange={e => handleUpiChange(e.target.value)}
+                    onBlur={() => setErrors(prev => ({ ...prev, upiId: validatePaymentField('upiId', upiId) }))}
+                    aria-invalid={Boolean(errors.upiId)}
                   />
                 </div>
-                {upiError ? (
-                  <span style={{ fontSize: '0.72rem', color: '#dc2626', marginTop: 4, display: 'flex', alignItems: 'center', gap: 4 }}>
-                    <AlertCircle size={12} /> {upiError}
-                  </span>
+                {errors.upiId ? (
+                  <div className="form-error">{errors.upiId}</div>
                 ) : (
                   <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: 4, display: 'block' }}>
                     Buyers can copy this ID into Google Pay, PhonePe, Paytm or BHIM.
@@ -376,31 +487,45 @@ export default function SellerPaymentPreferences() {
                   <label className="form-label" style={{ fontWeight: 600, fontSize: '0.825rem' }}>Bank Name</label>
                   <input
                     type="text"
-                    className="form-input"
-                    placeholder="e.g. State Bank of India, HDFC"
+                    className={`form-input ${errors.bankName ? 'form-input-error' : ''}`}
+                    placeholder="e.g. State Bank of India"
                     value={bankName}
-                    onChange={e => setBankName(e.target.value)}
+                    onChange={e => handleBankNameChange(e.target.value)}
+                    onBlur={() => {
+                      const clean = collapseSpaces(bankName)
+                      setBankName(clean)
+                      setErrors(prev => ({ ...prev, bankName: validatePaymentField('bankName', clean, { bankName: clean }) }))
+                    }}
+                    aria-invalid={Boolean(errors.bankName)}
                   />
+                  {errors.bankName && <div className="form-error">{errors.bankName}</div>}
                 </div>
                 <div>
                   <label className="form-label" style={{ fontWeight: 600, fontSize: '0.825rem' }}>Account Number</label>
                   <input
-                    type="text"
-                    className="form-input"
-                    placeholder="e.g. 382901928301"
+                    type="tel"
+                    inputMode="numeric"
+                    className={`form-input ${errors.accountNumber ? 'form-input-error' : ''}`}
+                    placeholder="9 to 18 digits"
                     value={accountNumber}
-                    onChange={e => setAccountNumber(e.target.value)}
+                    onChange={e => handleAccountNumberChange(e.target.value)}
+                    onBlur={() => setErrors(prev => ({ ...prev, accountNumber: validatePaymentField('accountNumber', accountNumber) }))}
+                    aria-invalid={Boolean(errors.accountNumber)}
                   />
+                  {errors.accountNumber && <div className="form-error">{errors.accountNumber}</div>}
                 </div>
                 <div>
                   <label className="form-label" style={{ fontWeight: 600, fontSize: '0.825rem' }}>IFSC Code</label>
                   <input
                     type="text"
-                    className="form-input"
+                    className={`form-input ${errors.ifscCode ? 'form-input-error' : ''}`}
                     placeholder="e.g. SBIN0004521"
                     value={ifscCode}
-                    onChange={e => setIfscCode(e.target.value.toUpperCase())}
+                    onChange={e => handleIfscChange(e.target.value)}
+                    onBlur={() => setErrors(prev => ({ ...prev, ifscCode: validatePaymentField('ifscCode', ifscCode) }))}
+                    aria-invalid={Boolean(errors.ifscCode)}
                   />
+                  {errors.ifscCode && <div className="form-error">{errors.ifscCode}</div>}
                 </div>
               </div>
             </div>
@@ -491,45 +616,6 @@ export default function SellerPaymentPreferences() {
                   <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: 8 }}>
                     Upload your official PhonePe, GPay, Paytm or BharatPe merchant QR code screenshot. Buyers can scan this at pickup to transfer directly to your account.
                   </p>
-                </div>
-              </div>
-            </div>
-
-            {/* Bank Transfer Details */}
-            <div style={{ borderTop: '1px solid var(--border-light)', paddingTop: 14 }}>
-              <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)', display: 'block', marginBottom: 10 }}>
-                Direct Bank Transfer (IMPS / NEFT) Credentials
-              </span>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 14 }}>
-                <div>
-                  <label className="form-label" style={{ fontWeight: 600, fontSize: '0.825rem' }}>Bank Name</label>
-                  <input
-                    type="text"
-                    className="form-input"
-                    placeholder="e.g. State Bank of India, HDFC"
-                    value={bankName}
-                    onChange={e => setBankName(e.target.value)}
-                  />
-                </div>
-                <div>
-                  <label className="form-label" style={{ fontWeight: 600, fontSize: '0.825rem' }}>Account Number</label>
-                  <input
-                    type="text"
-                    className="form-input"
-                    placeholder="e.g. 382901928301"
-                    value={accountNumber}
-                    onChange={e => setAccountNumber(e.target.value)}
-                  />
-                </div>
-                <div>
-                  <label className="form-label" style={{ fontWeight: 600, fontSize: '0.825rem' }}>IFSC Code</label>
-                  <input
-                    type="text"
-                    className="form-input"
-                    placeholder="e.g. SBIN0004521"
-                    value={ifscCode}
-                    onChange={e => setIfscCode(e.target.value.toUpperCase())}
-                  />
                 </div>
               </div>
             </div>

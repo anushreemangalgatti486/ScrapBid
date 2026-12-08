@@ -4,6 +4,7 @@ const jwt       = require('jsonwebtoken')
 const Material  = require('../models/Material')
 const { protect, restrictTo, requireVerified } = require('../middleware/auth')
 const { uploadMaterialImages, getFileUrl } = require('../middleware/upload')
+const { collapseSpaces, validatePositiveNumber } = require('../utils/validators')
 
 // Helper to build safe public material object (never exposes minAcceptablePrice)
 const safePopulate = 'name email role verificationStatus businessName'
@@ -120,16 +121,50 @@ router.post('/', protect, restrictTo('seller'), requireVerified, uploadMaterialI
       auctionStartDate, auctionEndDate, deliveryTerms,
     } = req.body
 
-    const images = (req.files || []).map(f => getFileUrl(f)).filter(Boolean)
-    const imagePublicIds = (req.files || []).map(f => f.public_id).filter(Boolean)
+    const cleanName = collapseSpaces(name)
+    const cleanLocation = collapseSpaces(location)
+    const cleanCategory = collapseSpaces(category)
+    const validUnits = ['kg', 'tonnes', 'pieces']
+    const resolvedUnit = unit || 'tonnes'
+
+    const errors = {}
+    if (!cleanName || cleanName.length < 2) errors.name = 'Material name must be at least 2 characters.'
+    if (!cleanCategory) errors.category = 'Material category is required.'
+    const qtyErr = validatePositiveNumber(quantity, { required: true, min: 0.01, max: 1000000, label: 'Quantity' })
+    if (qtyErr) errors.quantity = qtyErr
+    if (!validUnits.includes(resolvedUnit)) errors.unit = 'Invalid unit.'
+    if (!cleanLocation || cleanLocation.length < 2) errors.location = 'Pickup location is required.'
+    const priceErr = validatePositiveNumber(startingPrice, { required: true, min: 1, max: 1000000000, label: 'Starting price' })
+    if (priceErr) errors.startingPrice = priceErr
+    if (minBidIncrement !== undefined && String(minBidIncrement).trim() !== '') {
+      const incErr = validatePositiveNumber(minBidIncrement, { required: false, min: 1, max: 100000000, label: 'Minimum bid increment' })
+      if (incErr) errors.minBidIncrement = incErr
+    }
+    if (minAcceptablePrice !== undefined && String(minAcceptablePrice).trim() !== '') {
+      const resErr = validatePositiveNumber(minAcceptablePrice, { required: false, min: 1, max: 1000000000, label: 'Reserve price' })
+      if (resErr) errors.minAcceptablePrice = resErr
+    }
 
     const now = new Date()
     const parseDate = (s) => {
       if (!s) return null
-      return new Date(s)
+      const d = new Date(s)
+      return Number.isNaN(d.getTime()) ? null : d
     }
     const startTime = parseDate(auctionStartDate) || now
     const endTime   = parseDate(auctionEndDate)
+    if (auctionEndDate && !endTime) {
+      errors.auctionEndDate = 'Invalid auction end date.'
+    } else if (endTime && endTime <= startTime) {
+      errors.auctionEndDate = 'Auction end date must be after start date.'
+    }
+    if (Object.keys(errors).length > 0) {
+      return res.status(400).json({ message: Object.values(errors)[0], errors })
+    }
+
+    const images = (req.files || []).map(f => getFileUrl(f)).filter(Boolean)
+    const imagePublicIds = (req.files || []).map(f => f.public_id).filter(Boolean)
+
     let auctionStatus = 'active'
     if (startTime && endTime) {
       // 10 minutes buffer: starting today or within 10 minutes activates immediately
@@ -137,10 +172,10 @@ router.post('/', protect, restrictTo('seller'), requireVerified, uploadMaterialI
     }
 
     const material = await Material.create({
-      name, category, materialType, grade, description, specifications,
+      name: cleanName, category: cleanCategory, materialType, grade, description, specifications,
       images,
       imagePublicIds,
-      quantity: +quantity, unit, location, stockAvailability,
+      quantity: +quantity, unit: resolvedUnit, location: cleanLocation, stockAvailability,
       startingPrice: +startingPrice,
       minBidIncrement: +minBidIncrement || 100,
       minAcceptablePrice: minAcceptablePrice ? +minAcceptablePrice : undefined,
@@ -208,10 +243,14 @@ router.put('/:id', protect, restrictTo('seller', 'admin'), async (req, res) => {
       }
 
       if (req.body.location !== undefined) {
-        material.location = req.body.location
+        const cleanLoc = collapseSpaces(req.body.location)
+        if (!cleanLoc || cleanLoc.length < 2) {
+          return res.status(400).json({ message: 'Pickup location must be at least 2 characters.' })
+        }
+        material.location = cleanLoc
       }
       if (req.body.deliveryTerms !== undefined) {
-        material.deliveryTerms = req.body.deliveryTerms
+        material.deliveryTerms = collapseSpaces(req.body.deliveryTerms)
       }
 
       await material.save()
@@ -220,10 +259,30 @@ router.put('/:id', protect, restrictTo('seller', 'admin'), async (req, res) => {
       return res.json({ material: safeObj, message: 'Pickup address updated successfully' })
     }
 
+    if (req.body.name !== undefined) {
+      const cleanName = collapseSpaces(req.body.name)
+      if (!cleanName || cleanName.length < 2) {
+        return res.status(400).json({ message: 'Material name must be at least 2 characters.' })
+      }
+      material.name = cleanName
+    }
+    if (req.body.location !== undefined) {
+      const cleanLoc = collapseSpaces(req.body.location)
+      if (!cleanLoc || cleanLoc.length < 2) {
+        return res.status(400).json({ message: 'Pickup location must be at least 2 characters.' })
+      }
+      material.location = cleanLoc
+    }
+    if (req.body.quantity !== undefined) {
+      const qtyErr = validatePositiveNumber(req.body.quantity, { required: true, min: 0.01, max: 1000000, label: 'Quantity' })
+      if (qtyErr) return res.status(400).json({ message: qtyErr })
+      material.quantity = +req.body.quantity
+    }
+
     // Whitelist of editable fields — never allow changing seller or minAcceptablePrice via PUT
     const allowed = [
-      'name', 'description', 'specifications', 'grade', 'deliveryTerms',
-      'quantity', 'unit', 'location', 'stockAvailability',
+      'description', 'specifications', 'grade', 'deliveryTerms',
+      'unit', 'stockAvailability',
     ]
     allowed.forEach(field => {
       if (req.body[field] !== undefined) material[field] = req.body[field]
@@ -231,7 +290,13 @@ router.put('/:id', protect, restrictTo('seller', 'admin'), async (req, res) => {
 
     // Allow updating minAcceptablePrice only for the owning seller
     if (req.user.role === 'seller' && req.body.minAcceptablePrice !== undefined) {
-      material.minAcceptablePrice = +req.body.minAcceptablePrice || undefined
+      if (String(req.body.minAcceptablePrice).trim() === '') {
+        material.minAcceptablePrice = undefined
+      } else {
+        const resErr = validatePositiveNumber(req.body.minAcceptablePrice, { required: false, min: 1, max: 1000000000, label: 'Reserve price' })
+        if (resErr) return res.status(400).json({ message: resErr })
+        material.minAcceptablePrice = +req.body.minAcceptablePrice
+      }
     }
 
     await material.save()

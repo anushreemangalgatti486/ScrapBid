@@ -20,6 +20,7 @@ export default function ResetPasswordPage() {
   const [loading,     setLoading]     = useState(false)
   const [done,        setDone]        = useState(false)
   const [tokenError,  setTokenError]  = useState(false)
+  const [errors,      setErrors]      = useState({})
 
   useEffect(() => {
     if (!token || !email) setTokenError(true)
@@ -27,8 +28,14 @@ export default function ResetPasswordPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-    if (password.length < 8) { toast.error('Password must be at least 8 characters'); return }
-    if (password !== confirm) { toast.error('Passwords do not match'); return }
+    const pwdErr = !password ? 'Password is required' : password.length < 8 ? 'Password must be at least 8 characters' : ''
+    const confirmErr = !confirm ? 'Please confirm your password' : password !== confirm ? 'Passwords do not match' : ''
+    if (pwdErr || confirmErr) {
+      setErrors({ password: pwdErr, confirm: confirmErr })
+      toast.error(pwdErr || confirmErr)
+      return
+    }
+    setErrors({})
 
     setLoading(true)
     try {
@@ -92,18 +99,23 @@ export default function ResetPasswordPage() {
         <h2 className="auth-title">Set New Password</h2>
         <p className="auth-subtitle">Choose a strong password for <strong>{email}</strong></p>
 
-        <form onSubmit={handleSubmit} className="auth-form">
+        <form onSubmit={handleSubmit} className="auth-form" noValidate>
           <div className="form-group">
             <label className="form-label">New Password</label>
             <div className="input-with-icon">
               <Lock size={16} className="input-icon-static" />
               <input
                 type={showPw ? 'text' : 'password'}
-                className="form-input"
+                className={`form-input ${errors.password ? 'form-input-error' : ''}`}
                 placeholder="Minimum 8 characters"
                 value={password}
-                onChange={e => setPassword(e.target.value)}
+                onChange={e => {
+                  const val = e.target.value
+                  setPassword(val)
+                  if (errors.password) setErrors(prev => ({ ...prev, password: val.length >= 8 ? '' : 'Password must be at least 8 characters' }))
+                }}
                 minLength={8}
+                aria-invalid={Boolean(errors.password)}
                 required
                 style={{ paddingLeft: 40 }}
               />
@@ -111,6 +123,7 @@ export default function ResetPasswordPage() {
                 {showPw ? <EyeOff size={16} /> : <Eye size={16} />}
               </button>
             </div>
+            {errors.password && <div className="form-error">{errors.password}</div>}
           </div>
 
           <div className="form-group">
@@ -119,17 +132,22 @@ export default function ResetPasswordPage() {
               <Lock size={16} className="input-icon-static" />
               <input
                 type={showPw ? 'text' : 'password'}
-                className="form-input"
+                className={`form-input ${(errors.confirm || (confirm && password !== confirm)) ? 'form-input-error' : ''}`}
                 placeholder="Repeat your new password"
                 value={confirm}
-                onChange={e => setConfirm(e.target.value)}
+                onChange={e => {
+                  const val = e.target.value
+                  setConfirm(val)
+                  if (errors.confirm) setErrors(prev => ({ ...prev, confirm: val === password ? '' : 'Passwords do not match' }))
+                }}
                 minLength={8}
+                aria-invalid={Boolean(errors.confirm || (confirm && password !== confirm))}
                 required
                 style={{ paddingLeft: 40 }}
               />
             </div>
-            {confirm && password !== confirm && (
-              <p style={{ color: '#EF4444', fontSize: '0.8rem', marginTop: 4 }}>Passwords do not match</p>
+            {(errors.confirm || (confirm && password !== confirm)) && (
+              <div className="form-error">{errors.confirm || 'Passwords do not match'}</div>
             )}
           </div>
 

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { useAuth } from '../../context/AuthContext'
-import { Shield, Key, CheckCircle2, User, Mail, Server, Database } from 'lucide-react'
+import { Shield, Key, CheckCircle2, User, Mail, Server, Database, AlertCircle } from 'lucide-react'
+import { validatePersonName, collapseSpaces } from '../../utils/validation'
 import toast from 'react-hot-toast'
 import api from '../../services/api'
 
@@ -10,13 +11,23 @@ export default function AdminProfile({ setTitle }) {
   const { user, updateUser } = useAuth()
   const [editing, setEditing] = useState(false)
   const [name, setName]       = useState(user?.name || 'ScrapBid Admin')
+  const [nameError, setNameError] = useState('')
   const [saving, setSaving]   = useState(false)
 
   const handleSave = async () => {
+    const cleaned = collapseSpaces(name)
+    const err = validatePersonName(cleaned, { required: true, label: 'Admin name' })
+    if (err) {
+      setNameError(err)
+      toast.error(err)
+      return
+    }
     setSaving(true)
     try {
       // Best-effort profile name sync
-      updateUser({ name })
+      updateUser({ name: cleaned })
+      setName(cleaned)
+      setNameError('')
       setEditing(false)
       toast.success('Admin profile updated')
     } catch {
@@ -71,13 +82,14 @@ export default function AdminProfile({ setTitle }) {
         {editing ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             <div className="form-group">
-              <label className="form-label">Admin Name</label>
+              <label className="form-label">Admin Name *</label>
               <input
-                className="form-input"
+                className={`form-input ${nameError ? 'form-input-error' : ''}`}
                 value={name}
-                onChange={e => setName(e.target.value)}
+                onChange={e => { setName(e.target.value); setNameError('') }}
                 required
               />
+              {nameError && <span className="form-error" role="alert"><AlertCircle size={12} /> {nameError}</span>}
             </div>
             <div style={{ display: 'flex', gap: 10 }}>
               <button className="btn btn-primary" onClick={handleSave} disabled={saving}>

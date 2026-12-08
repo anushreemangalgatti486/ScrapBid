@@ -7,8 +7,19 @@ const AuditLog        = require('../models/AuditLog')
 const { protect }     = require('../middleware/auth')
 const { uploadDocument, uploadQrCode, getFileUrl, deleteFromCloudinary } = require('../middleware/upload')
 const { createNotification } = require('../utils/notifications')
-
-const UPI_REGEX = /^[\w.\-_]{2,256}@[a-zA-Z]{2,64}$/
+const {
+  collapseSpaces,
+  validateMobileNumber,
+  validateAccountNumber,
+  validateIfscCode,
+  validateAccountHolderName,
+  validateUpiId,
+  validateBankName,
+  validatePincode,
+  validateGstin,
+  validatePersonName,
+  validatePlaceName,
+} = require('../utils/validators')
 
 const isValidPersistedUrl = (value) => {
   if (typeof value !== 'string') return false
@@ -24,14 +35,47 @@ const normalizeQrUrl = (value) =>
 // POST /api/business/verify — submit verification
 router.post('/verify', protect, uploadDocument, async (req, res) => {
   try {
-    const { businessName, businessType, authorizedPerson, gstin, businessRegNo, address, city, state, pincode, phone } = req.body
+    const businessName = collapseSpaces(req.body.businessName)
+    const businessType = collapseSpaces(req.body.businessType)
+    const authorizedPerson = collapseSpaces(req.body.authorizedPerson)
+    const gstin = typeof req.body.gstin === 'string' ? req.body.gstin.trim().toUpperCase() : ''
+    const businessRegNo = collapseSpaces(req.body.businessRegNo)
+    const address = collapseSpaces(req.body.address)
+    const city = collapseSpaces(req.body.city)
+    const state = collapseSpaces(req.body.state)
+    const pincode = typeof req.body.pincode === 'string' ? req.body.pincode.trim() : ''
+    const phone = typeof req.body.phone === 'string' ? req.body.phone.trim() : ''
     const newDocUrl = req.file ? getFileUrl(req.file) : null
 
-    if (!businessName || !businessType || !authorizedPerson) {
-      return res.status(400).json({ message: 'Business name, type and authorized person are required' })
-    }
+    const errors = {}
+    if (!businessName || businessName.length < 2) errors.businessName = 'Business name must be at least 2 characters.'
+    if (!businessType) errors.businessType = 'Business type is required.'
+    const authErr = validatePersonName(authorizedPerson, { required: true, label: 'Authorized person name' })
+    if (authErr) errors.authorizedPerson = authErr
+    const phoneErr = validateMobileNumber(phone, { required: true })
+    if (phoneErr) errors.phone = phoneErr
     if (!gstin && !businessRegNo) {
-      return res.status(400).json({ message: 'GSTIN or business registration number is required' })
+      errors.gstin = 'GSTIN or business registration number is required.'
+    } else if (gstin) {
+      const gstinErr = validateGstin(gstin, { required: false })
+      if (gstinErr) errors.gstin = gstinErr
+    }
+    if (address && address.length < 5) errors.address = 'Address must be at least 5 characters.'
+    if (city) {
+      const cityErr = validatePlaceName(city, { required: false, label: 'City' })
+      if (cityErr) errors.city = cityErr
+    }
+    if (state) {
+      const stateErr = validatePlaceName(state, { required: false, label: 'State' })
+      if (stateErr) errors.state = stateErr
+    }
+    if (pincode) {
+      const pinErr = validatePincode(pincode, { required: false })
+      if (pinErr) errors.pincode = pinErr
+    }
+
+    if (Object.keys(errors).length > 0) {
+      return res.status(400).json({ message: Object.values(errors)[0], errors })
     }
 
     const profileData = {
@@ -99,10 +143,41 @@ router.get('/profile', protect, async (req, res) => {
 // PUT /api/business/profile
 router.put('/profile', protect, async (req, res) => {
   try {
-    const { businessName, businessType, address, city, state, pincode } = req.body
+    const businessName = collapseSpaces(req.body.businessName)
+    const businessType = collapseSpaces(req.body.businessType)
+    const address = collapseSpaces(req.body.address)
+    const city = collapseSpaces(req.body.city)
+    const state = collapseSpaces(req.body.state)
+    const pincode = typeof req.body.pincode === 'string' ? req.body.pincode.trim() : undefined
+
+    const errors = {}
+    if (!businessName || businessName.length < 2) errors.businessName = 'Business name must be at least 2 characters.'
+    if (req.body.businessType !== undefined && businessType && businessType.length < 2) {
+      errors.businessType = 'Business type must be at least 2 characters.'
+    }
+    if (city) {
+      const cityErr = validatePlaceName(city, { required: false, label: 'City' })
+      if (cityErr) errors.city = cityErr
+    }
+    if (state) {
+      const stateErr = validatePlaceName(state, { required: false, label: 'State' })
+      if (stateErr) errors.state = stateErr
+    }
+    if (pincode) {
+      const pinErr = validatePincode(pincode, { required: false })
+      if (pinErr) errors.pincode = pinErr
+    }
+
+    if (Object.keys(errors).length > 0) {
+      return res.status(400).json({ message: Object.values(errors)[0], errors })
+    }
+
+    const updates = { businessName, businessType, address, city, state }
+    if (pincode !== undefined) updates.pincode = pincode
+
     const profile = await BusinessProfile.findOneAndUpdate(
       { user: req.user._id },
-      { businessName, businessType, address, city, state, pincode },
+      updates,
       { new: true }
     )
     if (businessName) await User.findByIdAndUpdate(req.user._id, { businessName })
@@ -174,12 +249,38 @@ router.put('/payment-preferences', protect, uploadQrCode, async (req, res) => {
     }
 
     const trimmedUpiId = typeof upiId === 'string' ? upiId.trim() : ''
+    const trimmedAccountHolder = collapseSpaces(accountHolderName)
+    const trimmedBankName = collapseSpaces(bankName)
+    const trimmedAccountNumber = typeof accountNumber === 'string' ? accountNumber.trim() : ''
+    const normalizedIfsc = typeof ifscCode === 'string' ? ifscCode.trim().toUpperCase() : ''
+
+    const errors = {}
     if (method === 'upi' && !trimmedUpiId && !resolvedQrUrl) {
-      return res.status(400).json({ message: 'UPI ID or UPI QR Code is required for UPI Only preference' })
+      errors.upiId = 'UPI ID or UPI QR Code is required for UPI Only preference.'
+    }
+    if (trimmedUpiId) {
+      const upiErr = validateUpiId(trimmedUpiId, { required: false })
+      if (upiErr) errors.upiId = upiErr
+    }
+    if (trimmedAccountHolder) {
+      const holderErr = validateAccountHolderName(trimmedAccountHolder, { required: false })
+      if (holderErr) errors.accountHolderName = holderErr
+    }
+    if (trimmedBankName) {
+      const bankErr = validateBankName(trimmedBankName, { required: false })
+      if (bankErr) errors.bankName = bankErr
+    }
+    if (trimmedAccountNumber) {
+      const accErr = validateAccountNumber(trimmedAccountNumber, { required: false })
+      if (accErr) errors.accountNumber = accErr
+    }
+    if (normalizedIfsc) {
+      const ifscErr = validateIfscCode(normalizedIfsc, { required: false })
+      if (ifscErr) errors.ifscCode = ifscErr
     }
 
-    if (trimmedUpiId && !UPI_REGEX.test(trimmedUpiId)) {
-      return res.status(400).json({ message: 'Invalid UPI ID format. Expected format: username@bank' })
+    if (Object.keys(errors).length > 0) {
+      return res.status(400).json({ message: Object.values(errors)[0], errors })
     }
 
     if (!profile) {
@@ -195,10 +296,10 @@ router.put('/payment-preferences', protect, uploadQrCode, async (req, res) => {
       preferredMethod: method,
       upiId: trimmedUpiId,
       upiQrCodeUrl: resolvedQrUrl,
-      accountHolderName: typeof accountHolderName === 'string' ? accountHolderName.trim() : (profile.paymentPreferences?.accountHolderName || req.user.businessName || ''),
-      bankName: typeof bankName === 'string' ? bankName.trim() : (profile.paymentPreferences?.bankName || ''),
-      accountNumber: typeof accountNumber === 'string' ? accountNumber.trim() : (profile.paymentPreferences?.accountNumber || ''),
-      ifscCode: typeof ifscCode === 'string' ? ifscCode.trim().toUpperCase() : (profile.paymentPreferences?.ifscCode || ''),
+      accountHolderName: typeof accountHolderName === 'string' ? trimmedAccountHolder : (profile.paymentPreferences?.accountHolderName || req.user.businessName || ''),
+      bankName: typeof bankName === 'string' ? trimmedBankName : (profile.paymentPreferences?.bankName || ''),
+      accountNumber: typeof accountNumber === 'string' ? trimmedAccountNumber : (profile.paymentPreferences?.accountNumber || ''),
+      ifscCode: typeof ifscCode === 'string' ? normalizedIfsc : (profile.paymentPreferences?.ifscCode || ''),
       updatedAt: new Date(),
     }
 

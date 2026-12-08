@@ -5,6 +5,7 @@ import { materialsAPI } from '../../services/api'
 import { formatDistanceToNow } from 'date-fns'
 import toast from 'react-hot-toast'
 import { getImageUrl } from '../../utils/imageUrl'
+import { validateTextLength, validatePositiveNumber, collapseSpaces } from '../../utils/validation'
 import './SellerComponents.css'
 import '../buyer/BuyerComponents.css'
 
@@ -20,18 +21,37 @@ function EditModal({ material, onClose, onSaved }) {
     location:      material.location      || '',
     deliveryTerms: material.deliveryTerms || '',
   })
+  const [errors, setErrors] = useState({})
   const [saving, setSaving] = useState(false)
 
   const handleSave = async () => {
-    if (!form.location.trim()) { toast.error('Pickup address / location is required'); return }
-    if (!isAcceptedOrSold && !form.name.trim()) { toast.error('Name is required'); return }
+    const nextErrors = {
+      location: validateTextLength(form.location, { required: true, min: 3, max: 200, label: 'Pickup address / location' }),
+    }
+    if (!isAcceptedOrSold) {
+      nextErrors.name = validateTextLength(form.name, { required: true, min: 3, max: 120, label: 'Material name' })
+      nextErrors.quantity = validatePositiveNumber(form.quantity, { required: true, min: 0.1, label: 'Quantity' })
+    }
+    const firstErr = Object.values(nextErrors).find(Boolean)
+    if (firstErr) {
+      setErrors(nextErrors)
+      toast.error(firstErr)
+      return
+    }
 
+    setErrors({})
     setSaving(true)
     try {
       // If bid has been accepted, only update address & delivery terms
       const payload = isAcceptedOrSold
-        ? { location: form.location, deliveryTerms: form.deliveryTerms }
-        : form
+        ? { location: collapseSpaces(form.location), deliveryTerms: collapseSpaces(form.deliveryTerms) }
+        : {
+            ...form,
+            name: collapseSpaces(form.name),
+            grade: collapseSpaces(form.grade),
+            location: collapseSpaces(form.location),
+            deliveryTerms: collapseSpaces(form.deliveryTerms),
+          }
       await materialsAPI.update(material._id, payload)
       toast.success(isAcceptedOrSold ? 'Pickup address updated successfully' : 'Listing updated')
       onSaved()
@@ -78,13 +98,19 @@ function EditModal({ material, onClose, onSaved }) {
               Pickup Address / Location * {isAcceptedOrSold && <span style={{ fontSize: '0.75rem', fontWeight: 500, color: 'var(--brand-primary)' }}>(Editable)</span>}
             </label>
             <input
-              className="form-input"
+              className={`form-input ${errors.location ? 'form-input-error' : ''}`}
               value={form.location}
               autoFocus={isAcceptedOrSold}
               placeholder="e.g. Plot 42, Industrial Area, Dharwad, Karnataka"
-              onChange={e => setForm(f => ({ ...f, location: e.target.value }))}
-              style={isAcceptedOrSold ? { borderColor: 'var(--brand-primary)', borderWidth: 1.5 } : {}}
+              onChange={e => {
+                const val = e.target.value
+                setForm(f => ({ ...f, location: val }))
+                if (errors.location) setErrors(prev => ({ ...prev, location: validateTextLength(val, { required: true, min: 3, max: 200, label: 'Pickup address / location' }) }))
+              }}
+              aria-invalid={Boolean(errors.location)}
+              style={isAcceptedOrSold && !errors.location ? { borderColor: 'var(--brand-primary)', borderWidth: 1.5 } : {}}
             />
+            {errors.location && <div className="form-error">{errors.location}</div>}
           </div>
 
           <div className="form-group">
@@ -103,12 +129,18 @@ function EditModal({ material, onClose, onSaved }) {
               {isAcceptedOrSold && <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}><Lock size={12} /> Locked</span>}
             </label>
             <input
-              className="form-input"
+              className={`form-input ${errors.name ? 'form-input-error' : ''}`}
               value={form.name}
               disabled={isAcceptedOrSold}
+              aria-invalid={Boolean(errors.name)}
               style={isAcceptedOrSold ? { background: 'var(--bg-secondary)', cursor: 'not-allowed', opacity: 0.7 } : {}}
-              onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
+              onChange={e => {
+                const val = e.target.value
+                setForm(f => ({ ...f, name: val }))
+                if (errors.name) setErrors(prev => ({ ...prev, name: validateTextLength(val, { required: true, min: 3, max: 120, label: 'Material name' }) }))
+              }}
             />
+            {errors.name && <div className="form-error">{errors.name}</div>}
           </div>
 
           <div className="grid-2" style={{ gap: 12 }}>
@@ -131,13 +163,21 @@ function EditModal({ material, onClose, onSaved }) {
                 {isAcceptedOrSold && <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}><Lock size={12} /> Locked</span>}
               </label>
               <input
-                className="form-input"
+                className={`form-input ${errors.quantity ? 'form-input-error' : ''}`}
                 type="number"
+                min="0.1"
+                step="0.1"
                 value={form.quantity}
                 disabled={isAcceptedOrSold}
+                aria-invalid={Boolean(errors.quantity)}
                 style={isAcceptedOrSold ? { background: 'var(--bg-secondary)', cursor: 'not-allowed', opacity: 0.7 } : {}}
-                onChange={e => setForm(f => ({ ...f, quantity: e.target.value }))}
+                onChange={e => {
+                  const val = e.target.value
+                  setForm(f => ({ ...f, quantity: val }))
+                  if (errors.quantity) setErrors(prev => ({ ...prev, quantity: validatePositiveNumber(val, { required: true, min: 0.1, label: 'Quantity' }) }))
+                }}
               />
+              {errors.quantity && <div className="form-error">{errors.quantity}</div>}
             </div>
           </div>
 

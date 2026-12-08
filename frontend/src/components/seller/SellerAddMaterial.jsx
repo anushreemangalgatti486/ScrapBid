@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import { materialsAPI } from '../../services/api'
 import { isMobileDevice } from '../../utils/imageUrl'
+import { validateTextLength, validatePositiveNumber, collapseSpaces } from '../../utils/validation'
 import toast from 'react-hot-toast'
 import './SellerComponents.css'
 
@@ -257,6 +258,7 @@ export default function SellerAddMaterial({ setTitle }) {
   const navigate = useNavigate()
   const [step, setStep] = useState(0)
   const [form, setForm] = useState(initForm)
+  const [errors, setErrors] = useState({})
   const [loading, setLoading] = useState(false)
   const [previewUrls, setPreviewUrls] = useState([])
   const previewUrlsRef = useRef([])
@@ -281,6 +283,9 @@ export default function SellerAddMaterial({ setTitle }) {
   const set = (k) => (e) => {
     const val = e.target.type === 'checkbox' ? e.target.checked : e.target.value
     setForm((f) => ({ ...f, [k]: val }))
+    if (errors[k]) {
+      setErrors((prev) => ({ ...prev, [k]: '' }))
+    }
   }
 
   const handleImageAdd = (e) => {
@@ -345,43 +350,43 @@ export default function SellerAddMaterial({ setTitle }) {
   }
 
   const validateStep = () => {
+    const nextErrors = {}
     if (step === 0) {
-      if (!form.name || !form.category) {
-        toast.error('Material name and category are required')
-        return false
-      }
+      nextErrors.name = validateTextLength(form.name, { required: true, min: 3, max: 120, label: 'Material name' })
+      if (!form.category) nextErrors.category = 'Please select a material category'
     }
     if (step === 1) {
-      if (!form.quantity || !form.location) {
-        toast.error('Quantity and location are required')
-        return false
-      }
+      nextErrors.quantity = validatePositiveNumber(form.quantity, { required: true, min: 0.1, label: 'Available quantity' })
+      nextErrors.location = validateTextLength(form.location, { required: true, min: 3, max: 200, label: 'Warehouse / pickup location' })
     }
     if (step === 2) {
-      if (
-        !form.startingPrice ||
-        !form.minBidIncrement ||
-        !form.auctionStartDate ||
-        !form.auctionEndDate
-      ) {
-        toast.error('Please fill all pricing and auction fields')
-        return false
+      nextErrors.startingPrice = validatePositiveNumber(form.startingPrice, { required: true, min: 1, label: 'Starting price' })
+      nextErrors.minBidIncrement = validatePositiveNumber(form.minBidIncrement, { required: true, min: 1, label: 'Minimum bid increment' })
+      if (form.minAcceptablePrice !== '' && form.minAcceptablePrice !== null && form.minAcceptablePrice !== undefined) {
+        nextErrors.minAcceptablePrice = validatePositiveNumber(form.minAcceptablePrice, { required: false, min: 1, label: 'Minimum acceptable price' })
       }
-      if (new Date(form.auctionEndDate) <= new Date(form.auctionStartDate)) {
-        toast.error('Auction end date must be after start date')
-        return false
+      if (!form.auctionStartDate) {
+        nextErrors.auctionStartDate = 'Auction start date & time is required'
       }
-      if (parseFloat(form.startingPrice) <= 0) {
-        toast.error('Starting price must be greater than 0')
-        return false
+      if (!form.auctionEndDate) {
+        nextErrors.auctionEndDate = 'Auction end date & time is required'
+      } else if (form.auctionStartDate && new Date(form.auctionEndDate) <= new Date(form.auctionStartDate)) {
+        nextErrors.auctionEndDate = 'Auction end date must be after start date'
       }
     }
     if (step === 3) {
       if (!form.agreedToTerms) {
-        toast.error('Please agree to the auction terms')
-        return false
+        nextErrors.agreedToTerms = 'Please agree to the auction terms before publishing'
       }
     }
+
+    const firstErr = Object.values(nextErrors).find(Boolean)
+    if (firstErr) {
+      setErrors(nextErrors)
+      toast.error(firstErr)
+      return false
+    }
+    setErrors({})
     return true
   }
 
@@ -400,6 +405,8 @@ export default function SellerAddMaterial({ setTitle }) {
         if (k === 'images') return
         if ((k === 'auctionStartDate' || k === 'auctionEndDate') && v) {
           fd.append(k, new Date(v).toISOString())
+        } else if (typeof v === 'string') {
+          fd.append(k, collapseSpaces(v))
         } else {
           fd.append(k, v)
         }
@@ -414,6 +421,9 @@ export default function SellerAddMaterial({ setTitle }) {
       toast.success('Material listed successfully!')
       navigate('/seller/materials')
     } catch (err) {
+      if (err.response?.data?.errors) {
+        setErrors(err.response.data.errors)
+      }
       toast.error(err.response?.data?.message || 'Failed to publish listing')
     } finally {
       setLoading(false)
@@ -473,17 +483,25 @@ export default function SellerAddMaterial({ setTitle }) {
               <div className="form-group">
                 <label className="form-label">Material Name *</label>
                 <input
-                  className="form-input"
+                  className={`form-input ${errors.name ? 'form-input-error' : ''}`}
                   placeholder="e.g., Sheet Iron Scrap Grade A"
                   value={form.name}
                   onChange={set('name')}
+                  aria-invalid={Boolean(errors.name)}
                   required
                 />
+                {errors.name && <div className="form-error">{errors.name}</div>}
               </div>
               <div className="grid-2" style={{ gap: 12 }}>
                 <div className="form-group">
                   <label className="form-label">Category *</label>
-                  <select className="form-input" value={form.category} onChange={set('category')} required>
+                  <select
+                    className={`form-input ${errors.category ? 'form-input-error' : ''}`}
+                    value={form.category}
+                    onChange={set('category')}
+                    aria-invalid={Boolean(errors.category)}
+                    required
+                  >
                     <option value="">Select category</option>
                     {CATEGORIES.map((c) => (
                       <option key={c} value={c}>
@@ -491,6 +509,7 @@ export default function SellerAddMaterial({ setTitle }) {
                       </option>
                     ))}
                   </select>
+                  {errors.category && <div className="form-error">{errors.category}</div>}
                 </div>
                 <div className="form-group">
                   <label className="form-label">Material Type</label>
@@ -631,15 +650,17 @@ export default function SellerAddMaterial({ setTitle }) {
                 <div className="form-group">
                   <label className="form-label">Available Quantity *</label>
                   <input
-                    className="form-input"
+                    className={`form-input ${errors.quantity ? 'form-input-error' : ''}`}
                     type="number"
                     placeholder="e.g., 15"
                     value={form.quantity}
                     onChange={set('quantity')}
                     min="0.1"
                     step="0.1"
+                    aria-invalid={Boolean(errors.quantity)}
                     required
                   />
+                  {errors.quantity && <div className="form-error">{errors.quantity}</div>}
                 </div>
                 <div className="form-group">
                   <label className="form-label">Unit *</label>
@@ -655,12 +676,14 @@ export default function SellerAddMaterial({ setTitle }) {
               <div className="form-group">
                 <label className="form-label">Warehouse / Pickup Location *</label>
                 <input
-                  className="form-input"
+                  className={`form-input ${errors.location ? 'form-input-error' : ''}`}
                   placeholder="City, State — e.g., Pune, Maharashtra"
                   value={form.location}
                   onChange={set('location')}
+                  aria-invalid={Boolean(errors.location)}
                   required
                 />
+                {errors.location && <div className="form-error">{errors.location}</div>}
               </div>
               <div className="form-group">
                 <label className="form-label">Stock Availability</label>
@@ -682,38 +705,44 @@ export default function SellerAddMaterial({ setTitle }) {
                 <div className="form-group">
                   <label className="form-label">Starting Price (₹/{form.unit}) *</label>
                   <input
-                    className="form-input"
+                    className={`form-input ${errors.startingPrice ? 'form-input-error' : ''}`}
                     type="number"
                     placeholder="e.g., 28000"
                     value={form.startingPrice}
                     onChange={set('startingPrice')}
                     min="1"
+                    aria-invalid={Boolean(errors.startingPrice)}
                     required
                   />
+                  {errors.startingPrice && <div className="form-error">{errors.startingPrice}</div>}
                 </div>
                 <div className="form-group">
                   <label className="form-label">Min. Bid Increment (₹) *</label>
                   <input
-                    className="form-input"
+                    className={`form-input ${errors.minBidIncrement ? 'form-input-error' : ''}`}
                     type="number"
                     placeholder="e.g., 500"
                     value={form.minBidIncrement}
                     onChange={set('minBidIncrement')}
                     min="1"
+                    aria-invalid={Boolean(errors.minBidIncrement)}
                     required
                   />
+                  {errors.minBidIncrement && <div className="form-error">{errors.minBidIncrement}</div>}
                 </div>
               </div>
               <div className="form-group confidential-field">
                 <label className="form-label">🔒 Minimum Acceptable Price (₹/{form.unit})</label>
                 <input
-                  className="form-input"
+                  className={`form-input ${errors.minAcceptablePrice ? 'form-input-error' : ''}`}
                   type="number"
                   placeholder="Your private reserve price"
                   value={form.minAcceptablePrice}
                   onChange={set('minAcceptablePrice')}
                   min="1"
+                  aria-invalid={Boolean(errors.minAcceptablePrice)}
                 />
+                {errors.minAcceptablePrice && <div className="form-error">{errors.minAcceptablePrice}</div>}
                 <p className="form-hint" style={{ color: 'var(--amber-600)', fontWeight: 500 }}>
                   This price is confidential — it is never shown to buyers or included in any public response.
                 </p>
@@ -722,22 +751,26 @@ export default function SellerAddMaterial({ setTitle }) {
                 <div className="form-group">
                   <label className="form-label">Auction Start Date & Time *</label>
                   <input
-                    className="form-input"
+                    className={`form-input ${errors.auctionStartDate ? 'form-input-error' : ''}`}
                     type="datetime-local"
                     value={form.auctionStartDate}
                     onChange={set('auctionStartDate')}
+                    aria-invalid={Boolean(errors.auctionStartDate)}
                     required
                   />
+                  {errors.auctionStartDate && <div className="form-error">{errors.auctionStartDate}</div>}
                 </div>
                 <div className="form-group">
                   <label className="form-label">Auction End Date & Time *</label>
                   <input
-                    className="form-input"
+                    className={`form-input ${errors.auctionEndDate ? 'form-input-error' : ''}`}
                     type="datetime-local"
                     value={form.auctionEndDate}
                     onChange={set('auctionEndDate')}
+                    aria-invalid={Boolean(errors.auctionEndDate)}
                     required
                   />
+                  {errors.auctionEndDate && <div className="form-error">{errors.auctionEndDate}</div>}
                 </div>
               </div>
               <div className="form-group">
@@ -856,6 +889,7 @@ export default function SellerAddMaterial({ setTitle }) {
                   I agree to ScrapBid's auction terms and confirm that all material details provided are accurate. I understand that once bidding begins, auction-critical details cannot be changed without cancelling the auction.
                 </span>
               </label>
+              {errors.agreedToTerms && <div className="form-error">{errors.agreedToTerms}</div>}
             </div>
           </div>
         )}

@@ -41,6 +41,7 @@ export default function MaterialDetailPage() {
   const [bids,       setBids]      = useState([])
   const [loading,    setLoading]   = useState(true)
   const [bidAmount,  setBidAmount] = useState('')
+  const [bidError,   setBidError]  = useState('')
   const [placing,    setPlacing]   = useState(false)
   const [accepting,  setAccepting] = useState(false)
   const [imgIdx,     setImgIdx]    = useState(0)
@@ -96,9 +97,20 @@ export default function MaterialDetailPage() {
     if (user.role !== 'buyer') { toast.error('Only buyers can place bids'); return }
     if (user.verificationStatus !== 'approved') { toast.error('Your business must be verified to bid'); return }
     const amount = parseFloat(bidAmount)
-    if (!amount || isNaN(amount)) { toast.error('Please enter a valid bid amount'); return }
     const minBid = (material.currentHighestBid || material.startingPrice) + (material.minBidIncrement || 0)
-    if (amount < minBid) { toast.error(`Minimum bid is ₹${minBid.toLocaleString()}`); return }
+    if (bidAmount === '' || isNaN(amount) || amount <= 0) {
+      const msg = 'Please enter a valid positive bid amount'
+      setBidError(msg)
+      toast.error(msg)
+      return
+    }
+    if (amount < minBid) {
+      const msg = `Minimum bid is ₹${minBid.toLocaleString()}`
+      setBidError(msg)
+      toast.error(msg)
+      return
+    }
+    setBidError('')
     setPlacing(true)
     try {
       await bidsAPI.place(id, amount)
@@ -347,24 +359,35 @@ export default function MaterialDetailPage() {
                 )}
               </div>
             ) : canBid ? (
-              <form className="bid-form" onSubmit={handleBid}>
+              <form className="bid-form" onSubmit={handleBid} noValidate>
                 <div className="form-group">
                   <label className="form-label">Your Bid Amount (₹/{material.unit})</label>
                   <div className="bid-input-row">
                     <input
                       type="number"
-                      className="form-input"
+                      className={`form-input ${bidError ? 'form-input-error' : ''}`}
                       placeholder={`Min. ₹${minNextBid.toLocaleString()}`}
                       value={bidAmount}
-                      onChange={e => setBidAmount(e.target.value)}
+                      onChange={e => {
+                        const val = e.target.value
+                        setBidAmount(val)
+                        const parsed = parseFloat(val)
+                        if (val && (!Number.isFinite(parsed) || parsed < minNextBid)) {
+                          setBidError(`Minimum bid is ₹${minNextBid.toLocaleString()}`)
+                        } else {
+                          setBidError('')
+                        }
+                      }}
                       min={minNextBid}
                       step={material.minBidIncrement || 1}
+                      aria-invalid={Boolean(bidError)}
                       required
                     />
                     <button type="submit" className="btn btn-primary" disabled={placing} style={{ whiteSpace: 'nowrap' }}>
                       {placing ? <><div className="spinner" /> Placing...</> : <><Gavel size={15} /> Place Bid</>}
                     </button>
                   </div>
+                  {bidError && <div className="form-error">{bidError}</div>}
                   <p className="form-hint">Minimum bid increment: ₹{(material.minBidIncrement || 0).toLocaleString()}</p>
                 </div>
               </form>

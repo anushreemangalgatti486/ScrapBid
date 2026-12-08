@@ -20,6 +20,7 @@ import {
 import { paymentAPI } from '../../services/api'
 import { getReconciled } from '../../utils/reconciledTransaction'
 import { getImageUrl } from '../../utils/imageUrl'
+import { validateUtrReference, validateBankName, collapseSpaces } from '../../utils/validation'
 import toast from 'react-hot-toast'
 
 // Helper to load Razorpay checkout script dynamically
@@ -46,6 +47,7 @@ export default function BuyerPaymentModal({ isOpen, onClose, tx, onPaymentSucces
   // Bank Transfer Form state
   const [bankName, setBankName] = useState('')
   const [utrNumber, setUtrNumber] = useState('')
+  const [bankErrors, setBankErrors] = useState({})
   const [transferType, setTransferType] = useState('IMPS')
   const [bankFile, setBankFile] = useState(null)
   const [bankFilePreview, setBankFilePreview] = useState(null)
@@ -228,17 +230,26 @@ export default function BuyerPaymentModal({ isOpen, onClose, tx, onPaymentSucces
   // 2. Pay via Bank Transfer (NEFT / IMPS)
   const handlePayBankTransfer = async (e) => {
     e?.preventDefault()
-    if (!utrNumber || utrNumber.trim().length < 6) {
-      toast.error('Please enter a valid Bank UTR / Reference number (minimum 6 characters)')
+    const cleanUtr = utrNumber.trim()
+    const cleanBank = collapseSpaces(bankName)
+    let utrErr = validateUtrReference(cleanUtr, { required: true })
+    if (!utrErr && cleanUtr.length < 6) {
+      utrErr = 'Bank UTR / Reference number must be at least 6 characters'
+    }
+    const bankErr = cleanBank ? validateBankName(cleanBank, { required: false }) : ''
+    if (utrErr || bankErr) {
+      setBankErrors({ utrNumber: utrErr, bankName: bankErr })
+      toast.error(utrErr || bankErr)
       return
     }
 
+    setBankErrors({})
     setSubmitting(true)
     try {
       const formData = new FormData()
       formData.append('transactionId', tx._id)
-      formData.append('utrNumber', utrNumber.trim())
-      formData.append('senderBankName', bankName.trim() || 'Direct Transfer')
+      formData.append('utrNumber', cleanUtr)
+      formData.append('senderBankName', cleanBank || 'Direct Transfer')
       formData.append('transferType', transferType)
       formData.append('amountPaid', amountToPay)
       formData.append('stage', currentStage)
@@ -785,16 +796,33 @@ export default function BuyerPaymentModal({ isOpen, onClose, tx, onPaymentSucces
                     required
                     placeholder="e.g. 402910482910 or CMS..."
                     value={utrNumber}
-                    onChange={(e) => setUtrNumber(e.target.value)}
+                    onChange={(e) => {
+                      const cleaned = e.target.value.replace(/\s+/g, '')
+                      setUtrNumber(cleaned)
+                      if (e.target.value !== cleaned) {
+                        setBankErrors(prev => ({ ...prev, utrNumber: 'Spaces are not allowed in UTR number' }))
+                      } else if (bankErrors.utrNumber) {
+                        let err = validateUtrReference(cleaned, { required: true })
+                        if (!err && cleaned.length < 6) err = 'Bank UTR / Reference number must be at least 6 characters'
+                        setBankErrors(prev => ({ ...prev, utrNumber: err }))
+                      }
+                    }}
+                    onBlur={() => {
+                      let err = validateUtrReference(utrNumber, { required: true })
+                      if (!err && utrNumber.trim().length < 6) err = 'Bank UTR / Reference number must be at least 6 characters'
+                      setBankErrors(prev => ({ ...prev, utrNumber: err }))
+                    }}
+                    aria-invalid={Boolean(bankErrors.utrNumber)}
                     style={{
                       width: '100%',
                       padding: '8px 10px',
                       borderRadius: 8,
-                      border: '1px solid #cbd5e1',
+                      border: `1px solid ${bankErrors.utrNumber ? '#ef4444' : '#cbd5e1'}`,
                       fontSize: '0.85rem',
                       background: '#ffffff',
                     }}
                   />
+                  {bankErrors.utrNumber && <div className="form-error">{bankErrors.utrNumber}</div>}
                 </div>
               </div>
 
@@ -807,16 +835,25 @@ export default function BuyerPaymentModal({ isOpen, onClose, tx, onPaymentSucces
                   type="text"
                   placeholder="e.g. HDFC Bank, ICICI Bank..."
                   value={bankName}
-                  onChange={(e) => setBankName(e.target.value)}
+                  onChange={(e) => {
+                    const val = e.target.value
+                    setBankName(val)
+                    if (bankErrors.bankName) {
+                      setBankErrors(prev => ({ ...prev, bankName: val.trim() ? validateBankName(val, { required: false }) : '' }))
+                    }
+                  }}
+                  onBlur={() => setBankErrors(prev => ({ ...prev, bankName: bankName.trim() ? validateBankName(bankName, { required: false }) : '' }))}
+                  aria-invalid={Boolean(bankErrors.bankName)}
                   style={{
                     width: '100%',
                     padding: '8px 10px',
                     borderRadius: 8,
-                    border: '1px solid #cbd5e1',
+                    border: `1px solid ${bankErrors.bankName ? '#ef4444' : '#cbd5e1'}`,
                     fontSize: '0.85rem',
                     background: '#ffffff',
                   }}
                 />
+                {bankErrors.bankName && <div className="form-error">{bankErrors.bankName}</div>}
               </div>
 
               {/* Proof Upload */}

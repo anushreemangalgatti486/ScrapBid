@@ -880,6 +880,124 @@
   margin-top: 24px;
 }
 
+/* ─── PASSWORD STRENGTH & REQUIREMENTS ─── */
+.password-strength-wrap {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--bg-secondary, #f8fafc);
+  border: 1px solid var(--border-light, #e2e8f0);
+}
+
+[data-theme="dark"] .password-strength-wrap {
+  background: #0f172a;
+  border-color: #334155;
+}
+
+.password-strength-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-secondary, #64748b);
+  margin-bottom: 6px;
+}
+
+.password-strength-label {
+  font-weight: 700;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+}
+
+.password-strength-label.weak {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.password-strength-label.medium {
+  background: #fef3c7;
+  color: #b45309;
+}
+
+.password-strength-label.strong {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.password-strength-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--border-light, #e2e8f0);
+  overflow: hidden;
+  margin-bottom: 10px;
+}
+
+[data-theme="dark"] .password-strength-track {
+  background: #1e293b;
+}
+
+.password-strength-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.2s ease, background-color 0.2s ease;
+}
+
+.password-strength-fill.weak {
+  background: #ef4444;
+}
+
+.password-strength-fill.medium {
+  background: #f59e0b;
+}
+
+.password-strength-fill.strong {
+  background: #16a34a;
+}
+
+.password-req-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px 10px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.password-req-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.74rem;
+  line-height: 1.3;
+  color: var(--text-muted, #64748b);
+}
+
+.password-req-item.met {
+  color: #15803d;
+  font-weight: 600;
+}
+
+[data-theme="dark"] .password-req-item.met {
+  color: #4ade80;
+}
+
+.password-req-item.unmet-active {
+  color: #dc2626;
+}
+
+[data-theme="dark"] .password-req-item.unmet-active {
+  color: #f87171;
+}
+
+@media (max-width: 520px) {
+  .password-req-list {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* ─── RESPONSIVE ─── */
 @media (max-width: 1024px) {
   .auth-page {

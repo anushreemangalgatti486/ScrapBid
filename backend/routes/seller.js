@@ -5,6 +5,7 @@ const Bid       = require('../models/Bid')
 const Transaction = require('../models/Transaction')
 const { protect, restrictTo, requireVerified } = require('../middleware/auth')
 const { uploadMaterialImages, getFileUrl } = require('../middleware/upload')
+const { collapseSpaces, validatePositiveNumber } = require('../utils/validators')
 const { healAndReconcileTransactions } = require('../utils/transactionReconciler')
 
 router.use(protect, restrictTo('seller'))
@@ -255,6 +256,23 @@ router.post('/materials', requireVerified, uploadMaterialImages, async (req, res
       auctionStartDate, auctionEndDate, deliveryTerms,
     } = req.body
 
+    const cleanName = collapseSpaces(name)
+    const cleanLocation = collapseSpaces(location)
+    const cleanCategory = collapseSpaces(category)
+    const errors = {}
+    if (!cleanName || cleanName.length < 2) errors.name = 'Material name must be at least 2 characters.'
+    if (!cleanCategory) errors.category = 'Material category is required.'
+    const qtyErr = validatePositiveNumber(quantity, { required: true, min: 0.01, max: 1000000, label: 'Quantity' })
+    if (qtyErr) errors.quantity = qtyErr
+    const priceErr = validatePositiveNumber(startingPrice, { required: true, min: 1, max: 1000000000, label: 'Starting price' })
+    if (priceErr) errors.startingPrice = priceErr
+    if (cleanLocation !== undefined && req.body.location !== undefined && cleanLocation.length < 2) {
+      errors.location = 'Location must be at least 2 characters.'
+    }
+    if (Object.keys(errors).length > 0) {
+      return res.status(400).json({ message: Object.values(errors)[0], errors })
+    }
+
     const images = (req.files || []).map(f => getFileUrl(f)).filter(Boolean)
     const imagePublicIds = (req.files || []).map(f => f.public_id).filter(Boolean)
 
@@ -268,13 +286,16 @@ router.post('/materials', requireVerified, uploadMaterialImages, async (req, res
     }
     const startTime = toUTC(auctionStartDate)
     const endTime   = toUTC(auctionEndDate)
+    if (startTime && endTime && endTime <= startTime) {
+      return res.status(400).json({ message: 'Auction end date must be after start date.' })
+    }
     let auctionStatus = 'draft'
     if (startTime && endTime) {
       auctionStatus = startTime <= now ? 'active' : 'scheduled'
     }
 
     const material = await Material.create({
-      name, category, materialType, grade, description, specifications,
+      name: cleanName, category: cleanCategory, materialType, grade, description, specifications,
       images,
       imagePublicIds,
       quantity: +quantity, unit, location, stockAvailability,

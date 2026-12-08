@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { authAPI } from '../../services/api'
+import { validateEmail } from '../../utils/validation'
 import { ArrowLeft, Mail, CheckCircle2 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import './AuthPages.css'
@@ -9,12 +10,20 @@ export default function ForgotPasswordPage() {
   const [email,   setEmail]   = useState('')
   const [loading, setLoading] = useState(false)
   const [sent,    setSent]    = useState(false)
+  const [error,   setError]   = useState('')
 
   const handleSubmit = async (e) => {
     e.preventDefault()
+    const emailErr = validateEmail(email, { required: true })
+    if (emailErr) {
+      setError(emailErr)
+      toast.error(emailErr)
+      return
+    }
+    setError('')
     setLoading(true)
     try {
-      await authAPI.forgot(email)
+      await authAPI.forgot(email.trim().toLowerCase())
       setSent(true)
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to send reset email.')
@@ -42,20 +51,27 @@ export default function ForgotPasswordPage() {
           <>
             <h2 className="auth-title">Forgot Password</h2>
             <p className="auth-subtitle">Enter your registered email address and we'll send you a reset link.</p>
-            <form onSubmit={handleSubmit} className="auth-form">
+            <form onSubmit={handleSubmit} className="auth-form" noValidate>
               <div className="form-group">
                 <label className="form-label">Email Address</label>
                 <div className="input-with-icon">
                   <input
                     type="email"
-                    className="form-input"
+                    className={`form-input ${error ? 'form-input-error' : ''}`}
                     placeholder="you@company.com"
                     value={email}
-                    onChange={e => setEmail(e.target.value)}
+                    onChange={e => {
+                      const val = e.target.value
+                      setEmail(val)
+                      if (error) setError(validateEmail(val, { required: true }))
+                    }}
+                    onBlur={() => setError(validateEmail(email, { required: true }))}
+                    aria-invalid={Boolean(error)}
                     required
                   />
                   <Mail size={16} className="input-icon-static" />
                 </div>
+                {error && <div className="form-error">{error}</div>}
               </div>
               <button type="submit" className="btn btn-primary w-full btn-lg" disabled={loading}>
                 {loading ? <><div className="spinner" /> Sending...</> : 'Send Reset Link'}

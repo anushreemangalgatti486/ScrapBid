@@ -112,6 +112,7 @@ export default function SellerTransactions({ setTitle }) {
 
   // Weighment form states per transaction
   const [weighmentInput, setWeighmentInput] = useState({})
+  const [weighmentErrors, setWeighmentErrors] = useState({})
   const [weighmentFiles, setWeighmentFiles] = useState({})
   const [weighmentNotes, setWeighmentNotes] = useState({})
 
@@ -188,10 +189,13 @@ export default function SellerTransactions({ setTitle }) {
   const handleSubmitWeight = async (tx) => {
     const rawW = weighmentInput[tx._id]
     const w = Number(rawW)
-    if (isNaN(w) || w <= 0) {
-      toast.error('Please enter a valid positive measured scale weight.')
+    if (rawW === undefined || rawW === null || String(rawW).trim() === '' || isNaN(w) || w <= 0) {
+      const msg = 'Please enter a valid positive measured scale weight'
+      setWeighmentErrors(prev => ({ ...prev, [tx._id]: msg }))
+      toast.error(msg)
       return
     }
+    setWeighmentErrors(prev => ({ ...prev, [tx._id]: '' }))
 
     setActing(tx._id)
     try {
@@ -891,9 +895,21 @@ export default function SellerTransactions({ setTitle }) {
                               step="any"
                               placeholder={`e.g. ${initialQty}`}
                               value={weighmentInput[tx._id] || ''}
-                              onChange={(e) => setWeighmentInput({ ...weighmentInput, [tx._id]: e.target.value })}
-                              style={{ width: '100%', padding: '8px 12px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: '0.9rem' }}
+                              onChange={(e) => {
+                                const val = e.target.value
+                                setWeighmentInput({ ...weighmentInput, [tx._id]: val })
+                                const num = Number(val)
+                                if (weighmentErrors[tx._id]) {
+                                  setWeighmentErrors(prev => ({
+                                    ...prev,
+                                    [tx._id]: (!val || isNaN(num) || num <= 0) ? 'Please enter a valid positive measured scale weight' : '',
+                                  }))
+                                }
+                              }}
+                              aria-invalid={Boolean(weighmentErrors[tx._id])}
+                              style={{ width: '100%', padding: '8px 12px', borderRadius: 8, border: `1px solid ${weighmentErrors[tx._id] ? '#ef4444' : '#cbd5e1'}`, fontSize: '0.9rem' }}
                             />
+                            {weighmentErrors[tx._id] && <div className="form-error">{weighmentErrors[tx._id]}</div>}
                           </div>
 
                           <div>

@@ -179,10 +179,15 @@ export default function AdminTransactions({ setTitle }) {
   }
 
   const handleSavePct = async () => {
+    const pct = Number(advancePct)
+    if (!Number.isFinite(pct) || pct < 1 || pct > 100) {
+      toast.error('Advance percentage must be between 1% and 100%')
+      return
+    }
     setSavingPct(true)
     try {
-      await adminAPI.updateSettings({ advancePercentage: advancePct })
-      toast.success(`Advance percentage set to ${advancePct}%`)
+      await adminAPI.updateSettings({ advancePercentage: pct })
+      toast.success(`Advance percentage set to ${pct}%`)
       setShowSettings(false)
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to update')
@@ -200,6 +205,7 @@ export default function AdminTransactions({ setTitle }) {
       adjustedWeight: tx.finalWeighment || tx.originalListedQuantity || tx.quantity || '',
       adminNotes: '',
       submitting: false,
+      errors: {},
     })
   }
 
@@ -209,20 +215,26 @@ export default function AdminTransactions({ setTitle }) {
     const { tx, decision, adjustedWeight, adminNotes } = resolutionModal
     if (!tx) return
 
-    if (!adminNotes || !adminNotes.trim()) {
-      toast.error('An auditable explanation note is mandatory for admin resolution.')
-      return
+    const nextErrors = {}
+    if (!adminNotes || adminNotes.trim().length < 5) {
+      nextErrors.adminNotes = 'Please enter an explanation note (at least 5 characters) for audit purposes'
     }
 
     if (decision === 'adjust_weight') {
       const w = Number(adjustedWeight)
-      if (isNaN(w) || w <= 0) {
-        toast.error('Please enter a valid positive adjusted weight.')
-        return
+      if (!Number.isFinite(w) || w <= 0) {
+        nextErrors.adjustedWeight = 'Please enter a valid positive adjusted weight'
       }
     }
 
-    setResolutionModal(prev => ({ ...prev, submitting: true }))
+    const firstErr = Object.values(nextErrors).find(Boolean)
+    if (firstErr) {
+      setResolutionModal(prev => ({ ...prev, errors: nextErrors }))
+      toast.error(firstErr)
+      return
+    }
+
+    setResolutionModal(prev => ({ ...prev, submitting: true, errors: {} }))
     try {
       await adminAPI.resolveWeightDispute(tx._id, {
         decision,
@@ -230,7 +242,7 @@ export default function AdminTransactions({ setTitle }) {
         adminNotes: adminNotes.trim(),
       })
       toast.success('Dispute resolved successfully! Both parties have been notified.')
-      setResolutionModal({ isOpen: false, tx: null, decision: 'adjust_weight', adjustedWeight: '', adminNotes: '', submitting: false })
+      setResolutionModal({ isOpen: false, tx: null, decision: 'adjust_weight', adjustedWeight: '', adminNotes: '', submitting: false, errors: {} })
       loadTxns()
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to resolve dispute')
@@ -877,11 +889,19 @@ export default function AdminTransactions({ setTitle }) {
                     step="any"
                     min="0.01"
                     required
-                    className="form-input"
+                    className={`form-input ${resolutionModal.errors?.adjustedWeight ? 'form-input-error' : ''}`}
                     value={resolutionModal.adjustedWeight}
-                    onChange={e => setResolutionModal({ ...resolutionModal, adjustedWeight: e.target.value })}
+                    onChange={e => setResolutionModal(prev => ({
+                      ...prev,
+                      adjustedWeight: e.target.value,
+                      errors: { ...prev.errors, adjustedWeight: '' },
+                    }))}
                     placeholder="Enter confirmed weight"
+                    aria-invalid={Boolean(resolutionModal.errors?.adjustedWeight)}
                   />
+                  {resolutionModal.errors?.adjustedWeight && (
+                    <div className="form-error">{resolutionModal.errors.adjustedWeight}</div>
+                  )}
                   <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: 2, display: 'block' }}>
                     Calculated final amount will be: ₹{(Number(resolutionModal.adjustedWeight || 0) * (resolutionModal.tx.bidAmount || 0)).toLocaleString('en-IN')}
                   </span>
@@ -894,13 +914,21 @@ export default function AdminTransactions({ setTitle }) {
                   Mandatory Auditable Explanation / Ruling <span style={{ color: '#ef4444' }}>*</span>
                 </label>
                 <textarea
-                  className="form-input"
+                  className={`form-input ${resolutionModal.errors?.adminNotes ? 'form-input-error' : ''}`}
                   rows={3}
                   required
                   placeholder="Explain the justification for this ruling (will be permanently stored in audit trail and notified to both parties)..."
                   value={resolutionModal.adminNotes}
-                  onChange={e => setResolutionModal({ ...resolutionModal, adminNotes: e.target.value })}
+                  onChange={e => setResolutionModal(prev => ({
+                    ...prev,
+                    adminNotes: e.target.value,
+                    errors: { ...prev.errors, adminNotes: '' },
+                  }))}
+                  aria-invalid={Boolean(resolutionModal.errors?.adminNotes)}
                 />
+                {resolutionModal.errors?.adminNotes && (
+                  <div className="form-error">{resolutionModal.errors.adminNotes}</div>
+                )}
               </div>
 
               {/* Action Buttons */}

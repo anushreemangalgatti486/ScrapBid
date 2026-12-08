@@ -762,6 +762,39 @@ router.put('/settings', async (req, res) => {
     const Setting = require('../models/Setting')
     const allowedKeys = ['advancePercentage', 'platformCommission', 'buyerCommission', 'sellerCommission', 'minBidIncrement', 'platformName', 'maintenanceMode']
 
+    const errors = {}
+    if (req.body.advancePercentage !== undefined) {
+      const v = Number(req.body.advancePercentage)
+      if (!Number.isFinite(v) || v < 1 || v > 100) {
+        errors.advancePercentage = 'Advance percentage must be between 1 and 100.'
+      }
+    }
+    if (req.body.buyerCommission !== undefined) {
+      const v = Number(req.body.buyerCommission)
+      if (!Number.isFinite(v) || v < 0 || v > 25) {
+        errors.buyerCommission = 'Buyer commission must be between 0% and 25%.'
+      }
+    }
+    if (req.body.sellerCommission !== undefined) {
+      const v = Number(req.body.sellerCommission)
+      if (!Number.isFinite(v) || v < 0 || v > 25) {
+        errors.sellerCommission = 'Seller commission must be between 0% and 25%.'
+      }
+    }
+    if (req.body.minBidIncrement !== undefined) {
+      const v = Number(req.body.minBidIncrement)
+      if (!Number.isFinite(v) || v < 1) {
+        errors.minBidIncrement = 'Minimum bid increment must be at least ₹1.'
+      }
+    }
+    if (req.body.platformName !== undefined && String(req.body.platformName).trim().length < 2) {
+      errors.platformName = 'Platform name must be at least 2 characters.'
+    }
+    const firstErr = Object.values(errors)[0]
+    if (firstErr) {
+      return res.status(400).json({ message: firstErr, errors })
+    }
+
     for (const key of allowedKeys) {
       if (req.body[key] !== undefined) {
         let val = req.body[key]

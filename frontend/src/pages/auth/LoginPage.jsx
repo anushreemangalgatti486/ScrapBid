@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext'
 import { Eye, EyeOff, ShieldCheck, Users, Truck, ArrowLeft } from 'lucide-react'
 import GoogleAuthButton from '../../components/common/GoogleAuthButton'
 import AnimatedText from '../../components/ui/animated-text'
+import { validateEmail } from '../../utils/validation'
 import toast from 'react-hot-toast'
 import './AuthPages.css'
 
@@ -24,13 +25,21 @@ export default function LoginPage() {
   const [showPwd,  setShowPwd]  = useState(false)
   const [loading,  setLoading]  = useState(false)
   const [suggestGoogle, setSuggestGoogle] = useState(false)
+  const [errors,   setErrors]   = useState({})
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-    if (!email || !password) { toast.error('Please fill in all fields'); return }
+    const emailErr = validateEmail(email, { required: true })
+    const passwordErr = !password ? 'Password is required' : ''
+    if (emailErr || passwordErr) {
+      setErrors({ email: emailErr, password: passwordErr })
+      toast.error(emailErr || passwordErr)
+      return
+    }
+    setErrors({})
     setLoading(true)
     try {
-      const user = await login(email, password, role)
+      const user = await login(email.trim().toLowerCase(), password, role)
       if (['seller', 'buyer'].includes(user.role) && user.verificationStatus !== 'approved') {
         const roleLabel = user.role === 'seller' ? 'seller' : 'buyer'
         if (user.verificationStatus === 'pending') {
@@ -136,25 +145,29 @@ export default function LoginPage() {
             ))}
           </div>
 
-          <form onSubmit={handleSubmit} className="auth-form">
+          <form onSubmit={handleSubmit} className="auth-form" noValidate>
             <div className="form-group">
               <label className="form-label">Email Address</label>
               <input
                 type="email"
-                className="form-input"
+                className={`form-input ${errors.email ? 'form-input-error' : ''}`}
                 placeholder="you@company.com"
                 value={email}
                 onChange={e => {
                   const val = e.target.value
                   setEmail(val)
                   setSuggestGoogle(false)
+                  if (errors.email) setErrors(prev => ({ ...prev, email: validateEmail(val, { required: true }) }))
                   if (val.trim().toLowerCase().startsWith('admin@') && role !== 'admin') {
                     setRole('admin')
                   }
                 }}
+                onBlur={() => setErrors(prev => ({ ...prev, email: validateEmail(email, { required: true }) }))}
+                aria-invalid={Boolean(errors.email)}
                 required
                 autoComplete="email"
               />
+              {errors.email && <div className="form-error">{errors.email}</div>}
             </div>
 
             <div className="form-group">
@@ -165,10 +178,15 @@ export default function LoginPage() {
               <div className="input-with-icon">
                 <input
                   type={showPwd ? 'text' : 'password'}
-                  className="form-input"
+                  className={`form-input ${errors.password ? 'form-input-error' : ''}`}
                   placeholder="Your password"
                   value={password}
-                  onChange={e => setPassword(e.target.value)}
+                  onChange={e => {
+                    const val = e.target.value
+                    setPassword(val)
+                    if (errors.password) setErrors(prev => ({ ...prev, password: val ? '' : 'Password is required' }))
+                  }}
+                  aria-invalid={Boolean(errors.password)}
                   required
                   autoComplete="current-password"
                 />
@@ -176,6 +194,7 @@ export default function LoginPage() {
                   {showPwd ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
               </div>
+              {errors.password && <div className="form-error">{errors.password}</div>}
             </div>
 
             <button type="submit" className="btn btn-primary w-full btn-lg" disabled={loading}>

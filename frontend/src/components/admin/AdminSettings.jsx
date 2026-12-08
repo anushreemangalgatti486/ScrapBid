@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { adminAPI } from '../../services/api'
+import { validatePositiveNumber } from '../../utils/validation'
 import { Settings, Shield, Sliders, Save, CheckCircle2, AlertCircle, Percent, DollarSign, Database } from 'lucide-react'
 import toast from 'react-hot-toast'
 
@@ -8,6 +9,7 @@ export default function AdminSettings({ setTitle }) {
 
   const [loading, setLoading] = useState(true)
   const [saving, setSaving]   = useState(false)
+  const [errors, setErrors]   = useState({})
   const [form, setForm]       = useState({
     advancePercentage: 10,
     buyerCommission: 1,
@@ -32,13 +34,38 @@ export default function AdminSettings({ setTitle }) {
       .finally(() => setLoading(false))
   }, [])
 
+  const validateSettings = (f = form) => {
+    const nextErrors = {
+      advancePercentage: validatePositiveNumber(f.advancePercentage, { required: true, min: 1, max: 100, label: 'Advance payment deposit (%)' }),
+      buyerCommission: (f.buyerCommission === '' || isNaN(Number(f.buyerCommission)) || Number(f.buyerCommission) < 0 || Number(f.buyerCommission) > 25)
+        ? 'Buyer platform fee must be between 0% and 25%'
+        : '',
+      sellerCommission: (f.sellerCommission === '' || isNaN(Number(f.sellerCommission)) || Number(f.sellerCommission) < 0 || Number(f.sellerCommission) > 25)
+        ? 'Seller platform fee must be between 0% and 25%'
+        : '',
+      minBidIncrement: validatePositiveNumber(f.minBidIncrement, { required: true, min: 1, label: 'Default minimum bid increment' }),
+    }
+    return nextErrors
+  }
+
   const handleSave = async (e) => {
     e.preventDefault()
+    const nextErrors = validateSettings(form)
+    const firstErr = Object.values(nextErrors).find(Boolean)
+    if (firstErr) {
+      setErrors(nextErrors)
+      toast.error(firstErr)
+      return
+    }
+    setErrors({})
     setSaving(true)
     try {
       await adminAPI.updateSettings(form)
       toast.success('Platform settings saved successfully')
     } catch (err) {
+      if (err.response?.data?.errors) {
+        setErrors(err.response.data.errors)
+      }
       toast.error(err.response?.data?.message || 'Failed to save settings')
     } finally {
       setSaving(false)
@@ -60,7 +87,7 @@ export default function AdminSettings({ setTitle }) {
         </div>
       </div>
 
-      <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+      <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: 20 }} noValidate>
         {/* Card 1: Commercial & Financial Policies */}
         <div className="card" style={{ padding: 28 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 18 }}>
@@ -87,13 +114,19 @@ export default function AdminSettings({ setTitle }) {
                     type="number"
                     min="1"
                     max="100"
-                    className="form-input"
+                    className={`form-input ${errors.advancePercentage ? 'form-input-error' : ''}`}
                     value={form.advancePercentage}
-                    onChange={e => setForm(f => ({ ...f, advancePercentage: Number(e.target.value) }))}
+                    onChange={e => {
+                      const val = e.target.value
+                      setForm(f => ({ ...f, advancePercentage: val === '' ? '' : Number(val) }))
+                      if (errors.advancePercentage) setErrors(prev => ({ ...prev, advancePercentage: '' }))
+                    }}
+                    aria-invalid={Boolean(errors.advancePercentage)}
                     required
                   />
                   <span style={{ position: 'absolute', right: 14, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', fontWeight: 600 }}>%</span>
                 </div>
+                {errors.advancePercentage && <div className="form-error">{errors.advancePercentage}</div>}
               </div>
 
               <div className="form-group">
@@ -132,16 +165,20 @@ export default function AdminSettings({ setTitle }) {
                     min="0"
                     max="25"
                     step="0.5"
-                    className="form-input"
+                    className={`form-input ${errors.buyerCommission ? 'form-input-error' : ''}`}
                     value={form.buyerCommission}
-                    onChange={e => setForm(f => {
-                      const val = Number(e.target.value)
-                      return { ...f, buyerCommission: val, platformCommission: val + Number(f.sellerCommission || 0) }
-                    })}
+                    onChange={e => {
+                      const raw = e.target.value
+                      const val = raw === '' ? '' : Number(raw)
+                      setForm(f => ({ ...f, buyerCommission: val, platformCommission: (Number(val) || 0) + Number(f.sellerCommission || 0) }))
+                      if (errors.buyerCommission) setErrors(prev => ({ ...prev, buyerCommission: '' }))
+                    }}
+                    aria-invalid={Boolean(errors.buyerCommission)}
                     required
                   />
                   <span style={{ position: 'absolute', right: 14, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', fontWeight: 600 }}>%</span>
                 </div>
+                {errors.buyerCommission && <div className="form-error">{errors.buyerCommission}</div>}
               </div>
 
               <div className="form-group">
@@ -157,16 +194,20 @@ export default function AdminSettings({ setTitle }) {
                     min="0"
                     max="25"
                     step="0.5"
-                    className="form-input"
+                    className={`form-input ${errors.sellerCommission ? 'form-input-error' : ''}`}
                     value={form.sellerCommission}
-                    onChange={e => setForm(f => {
-                      const val = Number(e.target.value)
-                      return { ...f, sellerCommission: val, platformCommission: Number(f.buyerCommission || 0) + val }
-                    })}
+                    onChange={e => {
+                      const raw = e.target.value
+                      const val = raw === '' ? '' : Number(raw)
+                      setForm(f => ({ ...f, sellerCommission: val, platformCommission: Number(f.buyerCommission || 0) + (Number(val) || 0) }))
+                      if (errors.sellerCommission) setErrors(prev => ({ ...prev, sellerCommission: '' }))
+                    }}
+                    aria-invalid={Boolean(errors.sellerCommission)}
                     required
                   />
                   <span style={{ position: 'absolute', right: 14, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', fontWeight: 600 }}>%</span>
                 </div>
+                {errors.sellerCommission && <div className="form-error">{errors.sellerCommission}</div>}
               </div>
             </div>
 
@@ -188,15 +229,21 @@ export default function AdminSettings({ setTitle }) {
                 <span style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', fontWeight: 600 }}>₹</span>
                 <input
                   type="number"
-                  min="50"
+                  min="1"
                   step="50"
                   style={{ paddingLeft: 32 }}
-                  className="form-input"
+                  className={`form-input ${errors.minBidIncrement ? 'form-input-error' : ''}`}
                   value={form.minBidIncrement}
-                  onChange={e => setForm(f => ({ ...f, minBidIncrement: Number(e.target.value) }))}
+                  onChange={e => {
+                    const raw = e.target.value
+                    setForm(f => ({ ...f, minBidIncrement: raw === '' ? '' : Number(raw) }))
+                    if (errors.minBidIncrement) setErrors(prev => ({ ...prev, minBidIncrement: '' }))
+                  }}
+                  aria-invalid={Boolean(errors.minBidIncrement)}
                   required
                 />
               </div>
+              {errors.minBidIncrement && <div className="form-error">{errors.minBidIncrement}</div>}
             </div>
           </div>
         </div>
