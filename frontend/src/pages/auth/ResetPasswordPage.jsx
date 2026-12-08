@@ -2,7 +2,8 @@ import React, { useState, useEffect } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { authAPI } from '../../services/api'
 import { useAuth } from '../../context/AuthContext'
-import { ArrowLeft, Lock, Eye, EyeOff, CheckCircle2, AlertCircle } from 'lucide-react'
+import { ArrowLeft, CheckCircle2, AlertCircle } from 'lucide-react'
+import { PasswordInput } from '@/components/ui/password-input'
 import toast from 'react-hot-toast'
 import './AuthPages.css'
 
@@ -16,7 +17,6 @@ export default function ResetPasswordPage() {
 
   const [password,    setPassword]    = useState('')
   const [confirm,     setConfirm]     = useState('')
-  const [showPw,      setShowPw]      = useState(false)
   const [loading,     setLoading]     = useState(false)
   const [done,        setDone]        = useState(false)
   const [tokenError,  setTokenError]  = useState(false)
@@ -101,51 +101,38 @@ export default function ResetPasswordPage() {
 
         <form onSubmit={handleSubmit} className="auth-form" noValidate>
           <div className="form-group">
-            <label className="form-label">New Password</label>
-            <div className="input-with-icon">
-              <Lock size={16} className="input-icon-static" />
-              <input
-                type={showPw ? 'text' : 'password'}
-                className={`form-input ${errors.password ? 'form-input-error' : ''}`}
-                placeholder="Minimum 8 characters"
-                value={password}
-                onChange={e => {
-                  const val = e.target.value
-                  setPassword(val)
-                  if (errors.password) setErrors(prev => ({ ...prev, password: val.length >= 8 ? '' : 'Password must be at least 8 characters' }))
-                }}
-                minLength={8}
-                aria-invalid={Boolean(errors.password)}
-                required
-                style={{ paddingLeft: 40 }}
-              />
-              <button type="button" className="input-icon-btn" onClick={() => setShowPw(v => !v)}>
-                {showPw ? <EyeOff size={16} /> : <Eye size={16} />}
-              </button>
-            </div>
+            <label className="form-label" htmlFor="reset-password">New Password</label>
+            <PasswordInput
+              id="reset-password"
+              label="New password"
+              showStrength={true}
+              placeholder="Minimum 8 characters"
+              value={password}
+              onValueChange={(val) => {
+                setPassword(val)
+                if (errors.password) setErrors(prev => ({ ...prev, password: val.length >= 8 ? '' : 'Password must be at least 8 characters' }))
+              }}
+              aria-invalid={Boolean(errors.password)}
+              required
+            />
             {errors.password && <div className="form-error">{errors.password}</div>}
           </div>
 
           <div className="form-group">
-            <label className="form-label">Confirm Password</label>
-            <div className="input-with-icon">
-              <Lock size={16} className="input-icon-static" />
-              <input
-                type={showPw ? 'text' : 'password'}
-                className={`form-input ${(errors.confirm || (confirm && password !== confirm)) ? 'form-input-error' : ''}`}
-                placeholder="Repeat your new password"
-                value={confirm}
-                onChange={e => {
-                  const val = e.target.value
-                  setConfirm(val)
-                  if (errors.confirm) setErrors(prev => ({ ...prev, confirm: val === password ? '' : 'Passwords do not match' }))
-                }}
-                minLength={8}
-                aria-invalid={Boolean(errors.confirm || (confirm && password !== confirm))}
-                required
-                style={{ paddingLeft: 40 }}
-              />
-            </div>
+            <label className="form-label" htmlFor="reset-confirm-password">Confirm Password</label>
+            <PasswordInput
+              id="reset-confirm-password"
+              label="Confirm password"
+              showStrength={false}
+              placeholder="Repeat your new password"
+              value={confirm}
+              onValueChange={(val) => {
+                setConfirm(val)
+                if (errors.confirm) setErrors(prev => ({ ...prev, confirm: val === password ? '' : 'Passwords do not match' }))
+              }}
+              aria-invalid={Boolean(errors.confirm || (confirm && password !== confirm))}
+              required
+            />
             {(errors.confirm || (confirm && password !== confirm)) && (
               <div className="form-error">{errors.confirm || 'Passwords do not match'}</div>
             )}

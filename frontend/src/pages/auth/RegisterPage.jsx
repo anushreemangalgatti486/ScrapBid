@@ -1,8 +1,9 @@
 import React, { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
-import { Eye, EyeOff, Users, Truck, ArrowLeft, CheckCircle2, ShieldCheck, AlertCircle, Circle } from 'lucide-react'
+import { Users, Truck, ArrowLeft, CheckCircle2, ShieldCheck, AlertCircle, Circle } from 'lucide-react'
 import AnimatedText from '../../components/ui/animated-text'
+import { PasswordInput } from '@/components/ui/password-input'
 import {
   collapseSpaces,
   sanitizeMobileInput,
@@ -22,8 +23,6 @@ export default function RegisterPage() {
   const { register } = useAuth()
 
   const [role,    setRole]    = useState(searchParams.get('role') || 'buyer')
-  const [showPwd, setShowPwd] = useState(false)
-  const [showConfirmPwd, setShowConfirmPwd] = useState(false)
   const [pwdTouched, setPwdTouched] = useState(false)
   const [loading, setLoading] = useState(false)
   const [errors,  setErrors]  = useState({})
@@ -316,51 +315,25 @@ export default function RegisterPage() {
             </div>
 
             <div className="form-group">
-              <label className="form-label">Password *</label>
-              <div className="input-with-icon">
-                <input
-                  id="register-password"
-                  className={`form-input ${errors.password ? 'form-input-error' : ''}`}
-                  type={showPwd ? 'text' : 'password'}
-                  placeholder="8–64 chars with uppercase, lowercase, digit & symbol"
-                  value={form.password}
-                  onChange={set('password')}
-                  onBlur={() => {
-                    setPwdTouched(true)
-                    setFieldError('password', validatePassword(form.password, { required: true }))
-                  }}
-                  aria-invalid={Boolean(errors.password)}
-                  required
-                  autoComplete="new-password"
-                />
-                <button
-                  type="button"
-                  className="input-icon-btn"
-                  onClick={() => setShowPwd(s => !s)}
-                  aria-label={showPwd ? 'Hide password' : 'Show password'}
-                >
-                  {showPwd ? <EyeOff size={16} /> : <Eye size={16} />}
-                </button>
-              </div>
+              <label className="form-label" htmlFor="register-password">Password *</label>
+              <PasswordInput
+                id="register-password"
+                label="Password"
+                placeholder="8–64 chars with uppercase, lowercase, digit & symbol"
+                value={form.password}
+                onValueChange={(val) => set('password')({ target: { value: val } })}
+                onBlur={() => {
+                  setPwdTouched(true)
+                  setFieldError('password', validatePassword(form.password, { required: true }))
+                }}
+                aria-invalid={Boolean(errors.password)}
+                required
+                autoComplete="new-password"
+              />
               {errors.password && <span className="form-error" role="alert"><AlertCircle size={12} style={{ flexShrink: 0, marginTop: 2 }} /> {errors.password}</span>}
 
-              {/* Live Password Strength Indicator & Checklist */}
+              {/* Live Password Requirements Checklist */}
               <div className="password-strength-wrap" aria-live="polite">
-                <div className="password-strength-header">
-                  <span>Password Strength</span>
-                  <span
-                    className={`password-strength-label ${passwordEval.strength.level || 'none'}`}
-                    data-testid="password-strength-label"
-                  >
-                    {passwordEval.strength.label || 'Not entered'}
-                  </span>
-                </div>
-                <div className="password-strength-track">
-                  <div
-                    className={`password-strength-fill ${passwordEval.strength.level || ''}`}
-                    style={{ width: `${passwordEval.strength.percent}%` }}
-                  />
-                </div>
                 <ul className="password-req-list">
                   {passwordEval.rules.map((rule) => {
                     const showFail = (pwdTouched || form.password.length > 0) && !rule.met
@@ -381,36 +354,26 @@ export default function RegisterPage() {
             </div>
 
             <div className="form-group">
-              <label className="form-label">Confirm Password *</label>
-              <div className="input-with-icon">
-                <input
-                  id="register-confirm-password"
-                  className={`form-input ${errors.confirmPassword ? 'form-input-error' : ''}`}
-                  type={showConfirmPwd ? 'text' : 'password'}
-                  placeholder="Repeat your password"
-                  value={form.confirmPassword}
-                  onChange={set('confirmPassword')}
-                  onBlur={() => setFieldError(
-                    'confirmPassword',
-                    !form.confirmPassword
-                      ? 'Please confirm your password.'
-                      : form.confirmPassword === form.password
-                        ? ''
-                        : 'Passwords do not match.'
-                  )}
-                  aria-invalid={Boolean(errors.confirmPassword)}
-                  required
-                  autoComplete="new-password"
-                />
-                <button
-                  type="button"
-                  className="input-icon-btn"
-                  onClick={() => setShowConfirmPwd(s => !s)}
-                  aria-label={showConfirmPwd ? 'Hide confirm password' : 'Show confirm password'}
-                >
-                  {showConfirmPwd ? <EyeOff size={16} /> : <Eye size={16} />}
-                </button>
-              </div>
+              <label className="form-label" htmlFor="register-confirm-password">Confirm Password *</label>
+              <PasswordInput
+                id="register-confirm-password"
+                label="Confirm password"
+                showStrength={false}
+                placeholder="Repeat your password"
+                value={form.confirmPassword}
+                onValueChange={(val) => set('confirmPassword')({ target: { value: val } })}
+                onBlur={() => setFieldError(
+                  'confirmPassword',
+                  !form.confirmPassword
+                    ? 'Please confirm your password.'
+                    : form.confirmPassword === form.password
+                      ? ''
+                      : 'Passwords do not match.'
+                )}
+                aria-invalid={Boolean(errors.confirmPassword)}
+                required
+                autoComplete="new-password"
+              />
               {errors.confirmPassword && <span className="form-error" role="alert"><AlertCircle size={12} style={{ flexShrink: 0, marginTop: 2 }} /> {errors.confirmPassword}</span>}
             </div>
 

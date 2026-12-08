@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
-import { Eye, EyeOff, ShieldCheck, Users, Truck, ArrowLeft } from 'lucide-react'
+import { ShieldCheck, Users, Truck, ArrowLeft } from 'lucide-react'
 import GoogleAuthButton from '../../components/common/GoogleAuthButton'
 import AnimatedText from '../../components/ui/animated-text'
+import { PasswordInput } from '@/components/ui/password-input'
 import { validateEmail } from '../../utils/validation'
 import toast from 'react-hot-toast'
 import './AuthPages.css'
@@ -22,7 +23,6 @@ export default function LoginPage() {
   const [role,     setRole]     = useState(searchParams.get('role') || 'buyer')
   const [email,    setEmail]    = useState('')
   const [password, setPassword] = useState('')
-  const [showPwd,  setShowPwd]  = useState(false)
   const [loading,  setLoading]  = useState(false)
   const [suggestGoogle, setSuggestGoogle] = useState(false)
   const [errors,   setErrors]   = useState({})
@@ -171,29 +171,24 @@ export default function LoginPage() {
             </div>
 
             <div className="form-group">
-              <label className="form-label" style={{ display: 'flex', justifyContent: 'space-between' }}>
+              <label className="form-label" htmlFor="login-password" style={{ display: 'flex', justifyContent: 'space-between' }}>
                 Password
                 <Link to="/auth/forgot-password" className="auth-link">Forgot password?</Link>
               </label>
-              <div className="input-with-icon">
-                <input
-                  type={showPwd ? 'text' : 'password'}
-                  className={`form-input ${errors.password ? 'form-input-error' : ''}`}
-                  placeholder="Your password"
-                  value={password}
-                  onChange={e => {
-                    const val = e.target.value
-                    setPassword(val)
-                    if (errors.password) setErrors(prev => ({ ...prev, password: val ? '' : 'Password is required' }))
-                  }}
-                  aria-invalid={Boolean(errors.password)}
-                  required
-                  autoComplete="current-password"
-                />
-                <button type="button" className="input-icon-btn" onClick={() => setShowPwd(s => !s)}>
-                  {showPwd ? <EyeOff size={16} /> : <Eye size={16} />}
-                </button>
-              </div>
+              <PasswordInput
+                id="login-password"
+                label="Password"
+                showStrength={false}
+                placeholder="Your password"
+                value={password}
+                onValueChange={(val) => {
+                  setPassword(val)
+                  if (errors.password) setErrors(prev => ({ ...prev, password: val ? '' : 'Password is required' }))
+                }}
+                aria-invalid={Boolean(errors.password)}
+                required
+                autoComplete="current-password"
+              />
               {errors.password && <div className="form-error">{errors.password}</div>}
             </div>
 
