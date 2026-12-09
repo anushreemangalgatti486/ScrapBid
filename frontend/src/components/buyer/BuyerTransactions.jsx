@@ -37,6 +37,8 @@ import { getImageUrl } from '../../utils/imageUrl'
 import { getReconciled } from '../../utils/reconciledTransaction'
 import BuyerPaymentModal from './BuyerPaymentModal'
 import TransactionReceiptModal from '../common/TransactionReceiptModal'
+import QualityVerificationPanel from '../common/QualityVerificationPanel'
+import BuyerRateSellerCard from '../common/SellerRatingSection'
 import AnimatedText from '../ui/animated-text'
 import './BuyerComponents.css'
 import './BuyerTransactions.css'
@@ -267,10 +269,10 @@ export default function BuyerTransactions({ setTitle }) {
   // Filter transactions by tab (strictly using backend reconciled state)
   const isActionableToPay = (t) => {
     const r = getReconciled(t)
-    if (!r || r.isCompleted || r.unifiedStatus === 'CANCELLED' || r.isWeightDisputed) return false
+    if (!r || r.isCompleted || r.unifiedStatus === 'CANCELLED' || r.isWeightDisputed || r.isQualityDisputeOpen || r.isRefundPending) return false
     if (r.isAdvanceSubmittedAwaitingSeller || r.isBalanceSubmittedAwaitingSeller) return false
     if (!r.isAdvancePaidVerified && ['ORDER_PLACED', 'ACCEPTED', 'PAYMENT_FAILED'].includes(r.unifiedStatus)) return true
-    if (r.isAdvancePaidVerified && r.isWeightConfirmed && !r.isBalancePaidVerified) return true
+    if (r.isAdvancePaidVerified && r.isWeightConfirmed && !r.isBalancePaidVerified && r.buyerOutstandingBalance > 0) return true
     return false
   }
 
@@ -479,7 +481,7 @@ export default function BuyerTransactions({ setTitle }) {
             const outstandingBalance = r.buyerOutstandingBalance
 
             const isAdvancePending = !advancePaid && !isProcessing && !isCompleted && ['ORDER_PLACED', 'ACCEPTED', 'PAYMENT_FAILED'].includes(r.unifiedStatus)
-            const isBalancePending = advancePaid && isWeightConfirmed && !r.isBalancePaidVerified && !isProcessing && !isCompleted
+            const isBalancePending = advancePaid && isWeightConfirmed && !r.isBalancePaidVerified && !isProcessing && !isCompleted && !r.isQualityDisputeOpen && !r.isRefundPending && outstandingBalance > 0
             const isReadyToPay = isAdvancePending || isBalancePending
             const orderId = tx.orderId || `ORD-${new Date().getFullYear()}-${String(tx._id).slice(-5).toUpperCase()}`
 
@@ -908,6 +910,42 @@ export default function BuyerTransactions({ setTitle }) {
                       )}
                     </div>
 
+                    {/* Quality Verification, Image Comparison & Price Adjustment */}
+                    <QualityVerificationPanel
+                      tx={tx}
+                      role="buyer"
+                      onUpdated={(updatedTx) => {
+                        if (updatedTx?._id) {
+                          setTxns(prev => prev.map(item => (item._id === updatedTx._id ? updatedTx : item)))
+                        } else {
+                          loadTxns()
+                        }
+                      }}
+                    />
+
+                    {/* Dispute Settlement Gate Banner */}
+                    {r.isQualityDisputeOpen && !isCompleted && (
+                      <div
+                        style={{
+                          background: '#fef2f2',
+                          border: '1.5px solid #fca5a5',
+                          borderRadius: 12,
+                          padding: 14,
+                          marginBottom: 16,
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 10,
+                          color: '#991b1b',
+                          fontSize: '0.84rem',
+                        }}
+                      >
+                        <AlertTriangle size={18} />
+                        <div>
+                          <strong>Settlement Paused:</strong> Final balance settlement is locked while the scrap quality verification dispute is open or under review.
+                        </div>
+                      </div>
+                    )}
+
                     {/* Payment Execution Block */}
                     {isReadyToPay && (
                       <div
@@ -996,46 +1034,54 @@ export default function BuyerTransactions({ setTitle }) {
 
                     {/* If Completed */}
                     {isCompleted && (
-                      <div
-                        style={{
-                          background: '#dcfce7',
-                          border: '1.5px solid #86efac',
-                          borderRadius: 12,
-                          padding: 16,
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          flexWrap: 'wrap',
-                          gap: 12,
-                        }}
-                      >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                          <CheckCircle2 size={20} color="#166534" />
-                          <div>
-                            <strong style={{ color: '#14532d', fontSize: '0.95rem' }}>
-                              Order Completed & Fully Settled
-                            </strong>
-                            <div style={{ fontSize: '0.8rem', color: '#166534', marginTop: 2 }}>
-                              Total Buyer Paid: ₹{totalBuyerPayable.toLocaleString('en-IN')} (₹{materialTotal.toLocaleString('en-IN')} scrap + ₹{buyerCommission.toLocaleString('en-IN')} fee) via {tx.paymentMethod?.toUpperCase() || 'Verified Payment'}.
+                      <>
+                        <div
+                          style={{
+                            background: '#dcfce7',
+                            border: '1.5px solid #86efac',
+                            borderRadius: 12,
+                            padding: 16,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            flexWrap: 'wrap',
+                            gap: 12,
+                          }}
+                        >
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                            <CheckCircle2 size={20} color="#166534" />
+                            <div>
+                              <strong style={{ color: '#14532d', fontSize: '0.95rem' }}>
+                                Order Completed &amp; Fully Settled
+                              </strong>
+                              <div style={{ fontSize: '0.8rem', color: '#166534', marginTop: 2 }}>
+                                Total Buyer Paid: ₹{totalBuyerPayable.toLocaleString('en-IN')} (₹{materialTotal.toLocaleString('en-IN')} scrap + ₹{buyerCommission.toLocaleString('en-IN')} fee) via {tx.paymentMethod?.toUpperCase() || 'Verified Payment'}.
+                              </div>
                             </div>
                           </div>
+
+                          <button
+                            className="btn btn-primary"
+                            style={{
+                              background: '#166534',
+                              borderColor: '#166534',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: 6,
+                              fontWeight: 700,
+                            }}
+                            onClick={() => setReceiptModalTx(tx)}
+                          >
+                            <FileText size={15} /> Download / Print Official Receipt
+                          </button>
                         </div>
 
-                        <button
-                          className="btn btn-primary"
-                          style={{
-                            background: '#166534',
-                            borderColor: '#166534',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: 6,
-                            fontWeight: 700,
-                          }}
-                          onClick={() => setReceiptModalTx(tx)}
-                        >
-                          <FileText size={15} /> Download / Print Official Receipt
-                        </button>
-                      </div>
+                        <BuyerRateSellerCard
+                          tx={tx}
+                          isCompleted={isCompleted}
+                          onRated={() => loadTxns()}
+                        />
+                      </>
                     )}
                   </div>
                 )}

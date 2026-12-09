@@ -57,6 +57,22 @@ function fmtINR(amount) {
   return `₹${Number(amount || 0).toLocaleString('en-IN')}`
 }
 
+// ── Helper: Check Weight, Quality Dispute & Excess Advance Blockers for Balance Settlement ──
+function getSettlementBlocker(tx, isAdvance) {
+  if (isAdvance) return null
+  if (tx.weightVerificationStatus !== 'weight_confirmed') {
+    return 'Final scale weight must be confirmed before settling the remaining balance.'
+  }
+  const qStatus = tx.qualityVerification?.status
+  if (['dispute_open', 'seller_response_pending', 'seller_rejected', 'admin_review', 'seller_accepted'].includes(qStatus)) {
+    return 'Remaining balance settlement is paused until the open scrap quality verification dispute is resolved.'
+  }
+  if (tx.excessAdvanceReview && !['processed', 'credited'].includes(tx.refund?.status)) {
+    return 'Advance paid exceeds the revised final amount. An explicit refund or credit settlement is required.'
+  }
+  return null
+}
+
 /* ═══════════════════════════════════════════════════════════════════
    1. POST /api/payments/create-order
    Initiates UPI payment via payment provider (Razorpay) for verified final amount
@@ -83,8 +99,9 @@ router.post('/create-order', protect, restrictTo('buyer'), async (req, res) => {
     // Determine payment stage: Advance vs Remaining Balance
     const isAdvance = req.body.stage === 'advance' || (!tx.advancePaid && req.body.stage !== 'balance')
 
-    if (!isAdvance && tx.weightVerificationStatus !== 'weight_confirmed') {
-      return res.status(400).json({ message: 'Final scale weight must be confirmed before settling the remaining balance.' })
+    const blocker = getSettlementBlocker(tx, isAdvance)
+    if (blocker) {
+      return res.status(400).json({ message: blocker })
     }
 
     const settings = await getPlatformSettings()
@@ -439,8 +456,9 @@ router.post('/pay-bank-transfer', protect, restrictTo('buyer'), uploadEvidence, 
       })
     }
 
-    if (tx.weightVerificationStatus !== 'weight_confirmed') {
-      return res.status(400).json({ message: 'Final scale weight must be confirmed before settling the remaining balance.' })
+    const blocker = getSettlementBlocker(tx, false)
+    if (blocker) {
+      return res.status(400).json({ message: blocker })
     }
 
     // Remaining Balance Bank Transfer
@@ -549,8 +567,9 @@ router.post('/pay-cash', protect, restrictTo('buyer'), async (req, res) => {
       })
     }
 
-    if (tx.weightVerificationStatus !== 'weight_confirmed') {
-      return res.status(400).json({ message: 'Final scale weight must be confirmed before settling the remaining balance.' })
+    const blocker = getSettlementBlocker(tx, false)
+    if (blocker) {
+      return res.status(400).json({ message: blocker })
     }
 
     // Remaining Balance Cash Handover
@@ -657,8 +676,9 @@ router.post('/confirm-payment', protect, restrictTo('seller', 'admin'), async (r
     if (!tx.balanceDetails || (!tx.balanceDetails.transactionReference && !tx.balanceDetails.paidAt)) {
       return res.status(400).json({ message: 'No remaining balance payment record submitted by buyer yet.' })
     }
-    if (tx.weightVerificationStatus !== 'weight_confirmed') {
-      return res.status(400).json({ message: 'Cannot confirm completion until final scale weight is confirmed by the buyer.' })
+    const balanceBlocker = getSettlementBlocker(tx, false)
+    if (balanceBlocker) {
+      return res.status(400).json({ message: balanceBlocker })
     }
 
     // Confirm Remaining Balance
@@ -806,8 +826,9 @@ router.post('/mock-pay', protect, async (req, res) => {
       })
     }
 
-    if (tx.weightVerificationStatus !== 'weight_confirmed') {
-      return res.status(400).json({ message: 'Final scale weight must be confirmed before settling the remaining balance.' })
+    const blocker = getSettlementBlocker(tx, false)
+    if (blocker) {
+      return res.status(400).json({ message: blocker })
     }
 
     // Remaining Balance Simulated Payment
@@ -896,7 +917,9 @@ router.get('/receipt/:id', protect, async (req, res) => {
       },
 
       financials: {
-        scrapValue:          r.scrapValue,
+        originalScrapValue:       r.originalScrapValue,
+        approvedQualityDeduction: r.approvedQualityDeduction,
+        scrapValue:               r.scrapValue,
         buyerCommissionRate: r.buyerCommissionRate,
         buyerCommission:     r.buyerCommission,
         totalBuyerPayable:   r.totalBuyerPayable,
@@ -1002,7 +1025,10 @@ router.post('/webhook', express.raw({ type: 'application/json' }), async (req, r
             }
             tx.orderStatus   = 'PICKUP_SCHEDULED'
             tx.paymentStatus = 'advance_paid'
-          } else if (tx.weightVerificationStatus === 'weight_confirmed') {
+          } else if (
+            tx.weightVerificationStatus === 'weight_confirmed' &&
+            !['dispute_open', 'seller_response_pending', 'seller_rejected', 'admin_review', 'seller_accepted'].includes(tx.qualityVerification?.status)
+          ) {
             tx.balancePaid          = true
             tx.balancePaidAt        = new Date()
             tx.balancePaymentMethod = 'upi'
@@ -1071,6 +1097,93 @@ router.get('/admin/summary', protect, restrictTo('admin'), async (req, res) => {
       totalVolumeRupees,
       totalCommissionRupees,
       methodStats,
+    })
+  } catch (err) {
+    res.status(500).json({ message: err.message })
+  }
+})
+
+/* ═══════════════════════════════════════════════════════════════════
+   11. POST /api/payments/transactions/:id/process-refund
+   Explicit refund or buyer credit settlement when advance paid > revised final payable
+   ═══════════════════════════════════════════════════════════════════ */
+router.post('/transactions/:id/process-refund', protect, restrictTo('admin', 'seller'), async (req, res) => {
+  try {
+    const tx = await Transaction.findById(req.params.id)
+      .populate('material', 'name')
+      .populate('buyer', 'name businessName email')
+      .populate('seller', 'name businessName email')
+    if (!tx) return res.status(404).json({ message: 'Transaction not found' })
+
+    if (req.user.role === 'seller' && !tx.seller._id.equals(req.user._id)) {
+      return res.status(403).json({ message: 'Only the seller or admin can process this excess advance refund/credit.' })
+    }
+
+    const settings = await getPlatformSettings()
+    const r = reconcileTransaction(tx, settings)
+    if (r.isQualityDisputeOpen) {
+      return res.status(400).json({ message: 'Resolve the open quality dispute before settling excess advance refund/credit.' })
+    }
+    if (r.excessAdvanceAmount <= 0) {
+      return res.status(400).json({ message: 'No excess advance refund is required for this transaction.' })
+    }
+    if (['processed', 'credited'].includes(tx.refund?.status)) {
+      return res.status(400).json({ message: 'Excess advance refund/credit has already been settled.' })
+    }
+
+    const { method = 'upi', settlementType = 'processed', reference, notes } = req.body
+    const validMethod = ['upi', 'bank_transfer', 'credit_adjustment'].includes(method) ? method : 'upi'
+    const validStatus = settlementType === 'credited' ? 'credited' : 'processed'
+
+    tx.refund = {
+      isRefundRequired: true,
+      amount: r.excessAdvanceAmount,
+      status: validStatus,
+      method: validMethod,
+      reference: (reference || `REF-${Date.now().toString().slice(-8)}`).trim(),
+      notes: (notes || `Excess advance ₹${r.excessAdvanceAmount.toLocaleString('en-IN')} ${validStatus} via ${validMethod}`).trim(),
+      processedBy: req.user._id,
+      processedAt: new Date(),
+    }
+
+    tx.excessAdvanceReview = false
+    if (r.isWeightConfirmed && r.buyerOutstandingBalance === 0) {
+      tx.balancePaid = true
+      tx.balancePaidAt = new Date()
+      tx.paymentStatus = validStatus === 'processed' ? 'REFUNDED' : 'PAID'
+      tx.orderStatus = 'COMPLETED'
+      tx.completedAt = new Date()
+      tx.sellerConfirmation = {
+        isConfirmed: true,
+        confirmedBy: req.user._id,
+        confirmedAt: new Date(),
+        receiptNotes: tx.refund.notes,
+      }
+    }
+
+    await tx.save()
+    await healAndReconcileTransactions(tx)
+
+    await AuditLog.create({
+      action: `excess_advance_${validStatus}`,
+      performedBy: req.user._id,
+      targetId: tx._id,
+      targetType: 'Transaction',
+      details: `Settled excess advance refund/credit of ₹${r.excessAdvanceAmount} (${validMethod})`,
+      ip: req.ip,
+    })
+
+    await createNotification(
+      tx.buyer._id,
+      'payment',
+      `Excess advance of ₹${r.excessAdvanceAmount.toLocaleString('en-IN')} for ${tx.material?.name} has been marked ${validStatus} (${validMethod.toUpperCase()}).`,
+      { transactionId: tx._id, subtype: 'excess_advance_settled' }
+    )
+
+    const txObj = tx.toObject ? tx.toObject() : tx
+    res.json({
+      message: `Excess advance ₹${r.excessAdvanceAmount.toLocaleString('en-IN')} marked as ${validStatus}.`,
+      transaction: txObj,
     })
   } catch (err) {
     res.status(500).json({ message: err.message })

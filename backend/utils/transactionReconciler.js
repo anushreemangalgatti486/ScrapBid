@@ -83,8 +83,21 @@ function reconcileTransaction(tx, settings = DEFAULT_SETTINGS) {
     : initialQuantity
 
   // Safe integer paise arithmetic
-  const scrapValuePaise = Math.round(effectiveWeight * ratePerKg * 100)
-  const scrapValue = paiseToRupees(scrapValuePaise)
+  const originalScrapValuePaise = Math.round(effectiveWeight * ratePerKg * 100)
+  const originalScrapValue = paiseToRupees(originalScrapValuePaise)
+
+  // Quality Verification & Price Adjustment (only when mutually agreed or admin resolved)
+  const qv = tx.qualityVerification || {}
+  const qualityStatus = qv.status || 'quality_check_pending'
+  const isQualityDisputeOpen = ['dispute_open', 'seller_response_pending', 'seller_rejected', 'admin_review', 'seller_accepted'].includes(qualityStatus)
+  const hasApprovedQualityAdjustment = qualityStatus === 'adjustment_approved'
+  const rawApprovedDeduction = hasApprovedQualityAdjustment
+    ? Number(qv.financialAdjustment?.approvedDeduction ?? qv.adminDecision?.approvedDeduction ?? 0)
+    : 0
+  const approvedQualityDeduction = Math.max(0, Math.min(originalScrapValue, Math.round(rawApprovedDeduction)))
+  const scrapValue = Math.max(0, originalScrapValue - approvedQualityDeduction)
+  const scrapValuePaise = Math.round(scrapValue * 100)
+  const approvedFinalAmount = hasApprovedQualityAdjustment ? scrapValue : null
 
   const buyerCommissionRate =
     tx.buyerCommissionRate !== undefined && tx.buyerCommissionRate !== null
@@ -203,6 +216,8 @@ function reconcileTransaction(tx, settings = DEFAULT_SETTINGS) {
   const buyerPaidTotal = buyerAdvancePaidAmount + buyerBalancePaidAmount
   const buyerOutstandingBalance = Math.max(0, totalBuyerPayable - buyerPaidTotal)
   const excessAdvanceAmount = buyerPaidTotal > totalBuyerPayable ? buyerPaidTotal - totalBuyerPayable : 0
+  const refundStatus = tx.refund?.status || 'none'
+  const isRefundPending = Boolean(excessAdvanceAmount > 0 && !['processed', 'credited'].includes(refundStatus))
 
   const sellerReceivedTotal = sellerAdvanceReceivedAmount + sellerBalanceReceivedAmount
   const sellerRemainingReceivable = Math.max(0, sellerPayout - sellerReceivedTotal)
@@ -226,14 +241,22 @@ function reconcileTransaction(tx, settings = DEFAULT_SETTINGS) {
     !isWeightDisputed
   )
 
-  // Master Completion Gate: requires weight confirmed + verified payments + seller confirmation + 0 balance
+  // Master Completion Gate: requires weight confirmed + no open disputes + verified payments + 0 balance + refund settled (if any)
+  const zeroBalanceAfterAdjustment = Boolean(
+    hasApprovedQualityAdjustment &&
+    isAdvancePaidVerified &&
+    buyerOutstandingBalance === 0 &&
+    !isRefundPending
+  )
   const isCompleted = Boolean(
     !isCancelled &&
     !isPaymentFailed &&
     !isWeightDisputed &&
+    !isQualityDisputeOpen &&
+    !isRefundPending &&
     isWeightConfirmed &&
-    ((isAdvancePaidVerified && isBalancePaidVerified) || isLegacyPaidVerified) &&
-    tx.sellerConfirmation?.isConfirmed === true &&
+    ((isAdvancePaidVerified && isBalancePaidVerified) || isLegacyPaidVerified || zeroBalanceAfterAdjustment) &&
+    (tx.sellerConfirmation?.isConfirmed === true || zeroBalanceAfterAdjustment) &&
     buyerOutstandingBalance === 0
   )
 
@@ -248,11 +271,28 @@ function reconcileTransaction(tx, settings = DEFAULT_SETTINGS) {
     statusLabel = 'Cancelled'
     paymentStatusNormalized = 'cancelled'
     paymentStatusLabel = 'Cancelled'
+  } else if (isQualityDisputeOpen) {
+    unifiedStatus = 'DISPUTED'
+    statusLabel =
+      qualityStatus === 'admin_review'
+        ? 'Quality Dispute · Admin Review'
+        : qualityStatus === 'seller_rejected'
+          ? 'Quality Issue · Seller Rejected'
+          : qualityStatus === 'seller_accepted'
+            ? 'Quality Proposal · Buyer Review'
+            : 'Quality Issue Disputed'
+    paymentStatusNormalized = isAdvancePaidVerified ? 'advance_paid' : 'disputed'
+    paymentStatusLabel = isAdvancePaidVerified ? 'Advance Paid (Paused · Quality Dispute)' : 'Disputed'
   } else if (isWeightDisputed) {
     unifiedStatus = 'DISPUTED'
     statusLabel = tx.weightVerificationStatus === 'admin_review' ? 'Admin Review (Disputed)' : 'Weight Disputed'
     paymentStatusNormalized = isAdvancePaidVerified ? 'advance_paid' : 'disputed'
     paymentStatusLabel = isAdvancePaidVerified ? 'Advance Paid (Paused)' : 'Disputed'
+  } else if (isRefundPending && isWeightConfirmed) {
+    unifiedStatus = 'PAYMENT_PENDING'
+    statusLabel = 'Excess Advance Refund / Credit Pending'
+    paymentStatusNormalized = 'REFUND_REQUIRED'
+    paymentStatusLabel = `Refund / Credit Due (₹${excessAdvanceAmount.toLocaleString('en-IN')})`
   } else if (isPaymentFailed) {
     unifiedStatus = 'PAYMENT_FAILED'
     statusLabel = 'Payment Disputed / Failed'
@@ -331,6 +371,12 @@ function reconcileTransaction(tx, settings = DEFAULT_SETTINGS) {
     initialQuantity,
     hasVerifiedOrSubmittedWeight: hasSubmittedOrConfirmedWeight,
     effectiveWeight,
+    originalScrapValue,
+    approvedQualityDeduction,
+    approvedFinalAmount,
+    hasApprovedQualityAdjustment,
+    isQualityDisputeOpen,
+    qualityStatus,
     scrapValue,
     buyerCommissionRate,
     sellerCommissionRate,
@@ -349,6 +395,9 @@ function reconcileTransaction(tx, settings = DEFAULT_SETTINGS) {
     buyerPaidTotal,
     buyerOutstandingBalance,
     excessAdvanceAmount,
+    isRefundPending,
+    refundStatus,
+    refundAmount: Number(tx.refund?.amount ?? excessAdvanceAmount ?? 0),
     // Seller breakdown
     sellerAdvanceAmount,
     sellerBalanceAmount,
@@ -460,6 +509,25 @@ async function healAndReconcileTransactions(txns) {
     syncField('remainingBalance', r.buyerOutstandingBalance)
     syncField('confirmedByBuyer', r.confirmations.confirmedByBuyer)
     syncField('confirmedBySeller', r.confirmations.confirmedBySeller)
+    syncField('excessAdvanceReview', r.excessAdvanceAmount > 0)
+    syncField('excessAdvanceAmount', r.excessAdvanceAmount)
+
+    if (r.excessAdvanceAmount > 0) {
+      if (!tx.refund || tx.refund.status === 'none') {
+        tx.refund = {
+          isRefundRequired: true,
+          amount: r.excessAdvanceAmount,
+          status: 'pending',
+          method: 'none',
+          notes: 'Advance already paid exceeds revised payable amount.',
+        }
+        changed = true
+      } else if (tx.refund.amount !== r.excessAdvanceAmount || !tx.refund.isRefundRequired) {
+        tx.refund.isRefundRequired = true
+        tx.refund.amount = r.excessAdvanceAmount
+        changed = true
+      }
+    }
 
     if (!tx.orderId) {
       const suffix = Math.floor(10000 + Math.random() * 90000)
@@ -530,6 +598,9 @@ async function healAndReconcileTransactions(txns) {
           remainingBalance: tx.remainingBalance,
           confirmedByBuyer: tx.confirmedByBuyer,
           confirmedBySeller: tx.confirmedBySeller,
+          excessAdvanceReview: tx.excessAdvanceReview,
+          excessAdvanceAmount: tx.excessAdvanceAmount,
+          refund: tx.refund,
           orderId: tx.orderId,
           receiptNumber: tx.receiptNumber,
           sellerPaymentInfo: tx.sellerPaymentInfo,

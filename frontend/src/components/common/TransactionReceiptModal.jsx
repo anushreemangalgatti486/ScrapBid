@@ -355,13 +355,19 @@ export default function TransactionReceiptModal({ isOpen, onClose, tx }) {
             <div className="sb-resp-grid-3" style={{ marginTop: 12, padding: 12, background: '#f8fafc', borderRadius: 8, border: '1px solid #e2e8f0', fontSize: '0.8rem' }}>
               <div>
                 <span style={{ color: '#64748b', display: 'block', fontSize: '0.72rem' }}>Buyer Side (Total Payable)</span>
-                <div style={{ color: '#0f172a', marginTop: 2 }}>Base: ₹{materialTotal.toLocaleString('en-IN')}</div>
+                <div style={{ color: '#0f172a', marginTop: 2 }}>Base: ₹{(r.originalScrapValue || materialTotal).toLocaleString('en-IN')}</div>
+                {r.approvedQualityDeduction > 0 && (
+                  <div style={{ color: '#dc2626', fontWeight: 600 }}>- Quality Deduction: ₹{r.approvedQualityDeduction.toLocaleString('en-IN')} (Final: ₹{materialTotal.toLocaleString('en-IN')})</div>
+                )}
                 <div style={{ color: '#166534', fontWeight: 600 }}>+ {buyerCommissionRate}% Buyer Fee: ₹{buyerCommission.toLocaleString('en-IN')}</div>
                 <strong style={{ color: '#1e40af', fontSize: '0.875rem' }}>Total: ₹{totalBuyerPayable.toLocaleString('en-IN')}</strong>
               </div>
               <div>
                 <span style={{ color: '#64748b', display: 'block', fontSize: '0.72rem' }}>Seller Side (Net Payout)</span>
-                <div style={{ color: '#0f172a', marginTop: 2 }}>Base: ₹{materialTotal.toLocaleString('en-IN')}</div>
+                <div style={{ color: '#0f172a', marginTop: 2 }}>Base: ₹{(r.originalScrapValue || materialTotal).toLocaleString('en-IN')}</div>
+                {r.approvedQualityDeduction > 0 && (
+                  <div style={{ color: '#dc2626', fontWeight: 600 }}>- Quality Deduction: ₹{r.approvedQualityDeduction.toLocaleString('en-IN')}</div>
+                )}
                 <div style={{ color: '#b45309', fontWeight: 600 }}>- {sellerCommissionRate}% Seller Fee: ₹{sellerCommission.toLocaleString('en-IN')}</div>
                 <strong style={{ color: '#166534', fontSize: '0.875rem' }}>Net: ₹{sellerPayout.toLocaleString('en-IN')}</strong>
               </div>

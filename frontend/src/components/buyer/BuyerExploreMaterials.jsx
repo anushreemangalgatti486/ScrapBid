@@ -4,6 +4,7 @@ import { Search, SlidersHorizontal, Clock, Package, X, Gavel } from 'lucide-reac
 import { materialsAPI } from '../../services/api'
 import { formatDistanceToNow } from 'date-fns'
 import { getImageUrl } from '../../utils/imageUrl'
+import { SellerRatingBadge } from '../common/SellerRatingSection'
 import './BuyerComponents.css'
 
 const CATEGORIES = ['All', 'Iron & Steel', 'Copper', 'Aluminium', 'Paper', 'Plastic', 'Wood', 'E-Waste', 'Industrial']
@@ -92,8 +93,9 @@ function MaterialCard({ m }) {
             <Clock size={13} /> {countdownText}
           </div>
         )}
-        <div className="mat-seller">
+        <div className="mat-seller" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
           <span className="badge badge-green" style={{ fontSize: '0.7rem' }}>✓ Verified Seller</span>
+          <SellerRatingBadge average={m.seller?.ratingAverage || 0} count={m.seller?.ratingCount || 0} compact />
         </div>
         <div style={{ marginTop: 12 }}>
           <span className={`btn btn-sm ${isActive ? 'btn-primary' : 'btn-secondary'}`} style={{ width: '100%', justifyContent: 'center' }}>

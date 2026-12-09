@@ -69,6 +69,23 @@ exports.closeExpiredAuctions = async () => {
         paymentStatus:   'PENDING',
         paymentMethod:   'none',
         paymentProvider: 'none',
+        qualityVerification: {
+          status: 'quality_check_pending',
+          originalListing: {
+            imageUrl:     material.images?.[0] || '',
+            imageUrls:    Array.isArray(material.images) ? [...material.images] : [],
+            materialName: material.name || '',
+            materialType: material.materialType || '',
+            category:     material.category || '',
+            grade:        material.grade || '',
+            description:  material.description || '',
+            capturedAt:   now,
+          },
+          financialAdjustment: {
+            originalWinningBid:        bidUnitRate,
+            originalTransactionAmount: totalAmount,
+          },
+        },
       })
 
       // Notify winner

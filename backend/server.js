@@ -23,6 +23,7 @@ const businessRoutes     = require('./routes/business')
 const adminRoutes        = require('./routes/admin')
 const buyerRoutes        = require('./routes/buyer')
 const sellerRoutes       = require('./routes/seller')
+const qualityRoutes      = require('./routes/quality')
 
 const { closeExpiredAuctions } = require('./utils/auctionJobs')
 const { seedAdmin }            = require('./utils/seedAdmin')
@@ -76,6 +77,7 @@ app.use('/api/business',      businessRoutes)
 app.use('/api/admin',         adminRoutes)
 app.use('/api/buyer',         buyerRoutes)
 app.use('/api/seller',        sellerRoutes)
+app.use('/api/quality',       qualityRoutes)
 
 app.get('/api/health', (req, res) => {
   res.json({

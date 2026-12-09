@@ -220,12 +220,141 @@ const transactionSchema = new mongoose.Schema({
 
   // ── Dispute Details (if weight or payment is disputed) ──
   dispute: {
-    isDisputed: { type: Boolean, default: false },
-    reason:     { type: String },
-    evidence:   { type: String },
-    disputedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
-    disputedAt: { type: Date },
-    status:     { type: String, enum: ['none', 'open', 'resolved'], default: 'none' },
+    isDisputed:        { type: Boolean, default: false },
+    reason:            { type: String },
+    evidence:          { type: String },
+    disputedBy:        { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    disputedAt:        { type: Date },
+    sellerResponse:    { type: String },
+    sellerEvidence:    { type: String },
+    sellerRespondedAt: { type: Date },
+    adminResolution:   { type: mongoose.Schema.Types.Mixed },
+    status:            { type: String, enum: ['none', 'open', 'seller_responded', 'admin_review', 'resolved'], default: 'none' },
+  },
+
+  // ── Excess Advance Refund / Credit Workflow ──
+  refund: {
+    isRefundRequired: { type: Boolean, default: false },
+    amount:           { type: Number, default: 0 },
+    status:           { type: String, enum: ['none', 'pending', 'processed', 'credited'], default: 'none' },
+    method:           { type: String, enum: ['none', 'upi', 'bank_transfer', 'credit_adjustment'], default: 'none' },
+    reference:        { type: String, trim: true },
+    notes:            { type: String, trim: true },
+    processedBy:      { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    processedAt:      { type: Date },
+  },
+
+  // ── Scrap Quality Verification & Price Adjustment Module ──
+  qualityVerification: {
+    status: {
+      type: String,
+      enum: [
+        'quality_check_pending',
+        'no_issue_reported',
+        'dispute_open',
+        'seller_response_pending',
+        'seller_accepted',
+        'seller_rejected',
+        'admin_review',
+        'adjustment_approved',
+        'adjustment_rejected',
+        'quality_verified',
+      ],
+      default: 'quality_check_pending',
+    },
+    originalListing: {
+      imageUrl:     { type: String },
+      imageUrls:    [{ type: String }],
+      materialName: { type: String },
+      materialType: { type: String },
+      category:     { type: String },
+      grade:        { type: String },
+      description:  { type: String },
+      capturedAt:   { type: Date },
+    },
+    actualImages: [
+      {
+        url:        { type: String, required: true },
+        publicId:   { type: String },
+        uploadedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+        uploadedAt: { type: Date, default: Date.now },
+        caption:    { type: String, trim: true },
+        isPrimary:  { type: Boolean, default: false },
+      },
+    ],
+    reportedIssues: [{ type: String }],
+    buyerComments:  { type: String, trim: true },
+    aiAnalysis: {
+      available:   { type: Boolean, default: false },
+      provider:    { type: String },
+      summary:     { type: String },
+      findings:    [{ type: String }],
+      disclaimer:  { type: String },
+      generatedAt: { type: Date },
+    },
+    reportedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    reportedAt: { type: Date },
+    sellerResponse: {
+      action:              { type: String, enum: ['none', 'accepted', 'rejected', 'proposed_adjustment'], default: 'none' },
+      explanation:         { type: String, trim: true },
+      proposedDeduction:   { type: Number, default: 0 },
+      proposedFinalAmount: { type: Number },
+      respondedBy:         { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+      respondedAt:         { type: Date },
+    },
+    buyerProposalResponse: {
+      action:      { type: String, enum: ['none', 'accepted', 'rejected'], default: 'none' },
+      notes:       { type: String, trim: true },
+      respondedAt: { type: Date },
+    },
+    escalatedBy:      { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    escalatedAt:      { type: Date },
+    escalationReason: { type: String, trim: true },
+    adminDecision: {
+      decision:            { type: String, enum: ['none', 'approve_adjustment', 'reject_dispute', 'custom_adjustment'], default: 'none' },
+      explanation:         { type: String, trim: true },
+      approvedDeduction:   { type: Number, default: 0 },
+      approvedFinalAmount: { type: Number },
+      decidedBy:           { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+      decidedAt:           { type: Date },
+    },
+    financialAdjustment: {
+      originalWinningBid:        { type: Number },
+      originalTransactionAmount: { type: Number },
+      physicalVerifiedWeight:    { type: Number },
+      requestedDeduction:        { type: Number, default: 0 },
+      proposedDeduction:         { type: Number, default: 0 },
+      approvedDeduction:         { type: Number, default: 0 },
+      deductionReason:           { type: String, trim: true },
+      approvedFinalAmount:       { type: Number },
+      approvalMethod:            { type: String, enum: ['none', 'buyer_seller_agreed', 'admin_resolved'], default: 'none' },
+      approvedBy:                { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+      approvedAt:                { type: Date },
+    },
+    verifiedNoIssueBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    verifiedNoIssueAt: { type: Date },
+    auditTrail: [
+      {
+        action:      { type: String },
+        statusFrom:  { type: String },
+        statusTo:    { type: String },
+        performedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+        role:        { type: String },
+        amount:      { type: Number },
+        deduction:   { type: Number },
+        notes:       { type: String },
+        timestamp:   { type: Date, default: Date.now },
+      },
+    ],
+  },
+
+  // ── Seller Rating Snapshot (1 rating per completed transaction) ──
+  sellerRating: {
+    reviewId: { type: mongoose.Schema.Types.ObjectId, ref: 'Review' },
+    rating:   { type: Number, min: 1, max: 5 },
+    review:   { type: String, trim: true },
+    ratedBy:  { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    ratedAt:  { type: Date },
   },
 
   // ── Seller Bank & UPI Preferences Snapshot at deal time ──
@@ -309,6 +438,23 @@ transactionSchema.pre('save', function (next) {
 
   this.confirmedByBuyer = r.confirmations.confirmedByBuyer
   this.confirmedBySeller = r.confirmations.confirmedBySeller
+  this.excessAdvanceReview = r.excessAdvanceAmount > 0
+  this.excessAdvanceAmount = r.excessAdvanceAmount
+
+  if (r.excessAdvanceAmount > 0) {
+    if (!this.refund || this.refund.status === 'none') {
+      this.refund = {
+        isRefundRequired: true,
+        amount: r.excessAdvanceAmount,
+        status: 'pending',
+        method: 'none',
+        notes: 'Advance already paid exceeds revised payable amount.',
+      }
+    } else {
+      this.refund.isRefundRequired = true
+      this.refund.amount = r.excessAdvanceAmount
+    }
+  }
 
   if (!this.receiptNumber && r.isCompleted) {
     const randomSuffix = Math.floor(10000 + Math.random() * 90000)

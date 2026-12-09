@@ -29,6 +29,10 @@ const userSchema = new mongoose.Schema({
   passwordResetToken:   { type: String, select: false },
   passwordResetExpires: { type: Date,   select: false },
 
+  // Seller aggregate ratings (updated safely when buyers rate completed transactions)
+  ratingAverage: { type: Number, default: 0, min: 0, max: 5 },
+  ratingCount:   { type: Number, default: 0, min: 0 },
+
   // Refs
   businessProfile: { type: mongoose.Schema.Types.ObjectId, ref: 'BusinessProfile' },
 

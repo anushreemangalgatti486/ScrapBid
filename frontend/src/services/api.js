@@ -171,3 +171,18 @@ export const businessAPI = {
     return api.put('/business/payment-preferences', data, isFormData ? { headers: { 'Content-Type': 'multipart/form-data' } } : {})
   },
 }
+
+export const qualityAPI = {
+  getMeta:               () => api.get('/quality/meta'),
+  getForTransaction:     (txId) => api.get(`/quality/transaction/${txId}`),
+  uploadImages:          (txId, data) => api.post(`/quality/transaction/${txId}/images`, data, { headers: { 'Content-Type': 'multipart/form-data' } }),
+  verifyOk:              (txId, notes) => api.post(`/quality/transaction/${txId}/verify-ok`, { notes }),
+  reportIssue:           (txId, data) => api.post(`/quality/transaction/${txId}/report`, data, { headers: { 'Content-Type': 'multipart/form-data' } }),
+  sellerRespond:         (txId, data) => api.post(`/quality/transaction/${txId}/seller-respond`, data),
+  buyerRespondProposal:  (txId, data) => api.post(`/quality/transaction/${txId}/buyer-respond-proposal`, data),
+  escalate:              (txId, reason) => api.post(`/quality/transaction/${txId}/escalate`, { reason }),
+  adminGetDisputes:      (params) => api.get('/quality/admin/disputes', { params }),
+  adminResolveDispute:   (txId, data) => api.post(`/quality/admin/disputes/${txId}/resolve`, data),
+  rateSeller:            (txId, data) => api.post(`/quality/transaction/${txId}/rate`, data),
+  getSellerRatings:      (sellerId) => api.get(`/quality/seller/${sellerId}/ratings`),
+}

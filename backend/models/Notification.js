@@ -4,7 +4,7 @@ const notificationSchema = new mongoose.Schema({
   user:    { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   type:    {
     type: String,
-    enum: ['bid_placed', 'outbid', 'auction_won', 'auction_lost', 'verification', 'payment', 'transaction', 'dispute', 'weight', 'order', 'general'],
+    enum: ['bid_placed', 'outbid', 'auction_won', 'auction_lost', 'verification', 'payment', 'transaction', 'dispute', 'weight', 'order', 'quality', 'rating', 'general'],
     required: true,
   },
   message: { type: String, required: true },

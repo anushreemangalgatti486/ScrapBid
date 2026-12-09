@@ -32,9 +32,10 @@ router.get('/mine', protect, async (req, res) => {
 
     const txns = await Transaction.find(query)
       .sort({ createdAt: -1 })
-      .populate('material', 'name category images unit')
+      .populate('material', 'name category materialType grade description images unit')
       .populate('buyer',    'name businessName email')
-      .populate('seller',   'name businessName email')
+      .populate('seller',   'name businessName email ratingAverage ratingCount')
+      .populate('qualityVerification.auditTrail.performedBy', 'name businessName role')
       .select('-razorpaySignature') // never expose signature
       .lean()
 
@@ -49,9 +50,10 @@ router.get('/mine', protect, async (req, res) => {
 router.get('/:id', protect, async (req, res) => {
   try {
     const tx = await Transaction.findById(req.params.id)
-      .populate('material', 'name category images unit location')
+      .populate('material', 'name category materialType grade description images unit location')
       .populate('buyer',    'name businessName email phone')
-      .populate('seller',   'name businessName email phone')
+      .populate('seller',   'name businessName email phone ratingAverage ratingCount')
+      .populate('qualityVerification.auditTrail.performedBy', 'name businessName role')
       .populate('winningBid')
       .select('-razorpaySignature')
     if (!tx) return res.status(404).json({ message: 'Transaction not found' })
@@ -244,11 +246,18 @@ router.post('/:id/confirm', protect, async (req, res) => {
     if (req.user.role === 'seller' && tx.seller._id.equals(req.user._id)) tx.confirmedBySeller = true
 
     // Safety check: Cannot settle if weight verification is not confirmed
-    if (tx.weightVerificationStatus && tx.weightVerificationStatus !== 'weight_confirmed') {
+    const isWeightDisputePaused = !tx.weightVerificationStatus || tx.weightVerificationStatus !== 'weight_confirmed'
+    const isQualityDisputePaused = ['dispute_open', 'seller_response_pending', 'seller_rejected', 'admin_review', 'seller_accepted'].includes(tx.qualityVerification?.status)
+    if (isWeightDisputePaused) {
       return res.status(400).json({
         message: ['weight_disputed', 'admin_review'].includes(tx.weightVerificationStatus)
           ? 'Settlement is paused: Weight dispute is currently open/under review.'
           : 'Cannot confirm settlement: Final weight must be verified and confirmed by the buyer first.'
+      })
+    }
+    if (isQualityDisputePaused) {
+      return res.status(400).json({
+        message: 'Settlement is paused: Quality verification dispute is currently open or under review.'
       })
     }
 
@@ -429,9 +438,11 @@ router.post('/:id/weight/confirm', protect, async (req, res) => {
     tx.totalAmount = tx.finalAmount
     const advancePaidConfirmed = tx.advancePaid ? (tx.advanceAmount || 0) : 0
     tx.remainingBalance = Math.max(0, tx.finalAmount - advancePaidConfirmed)
-    tx.excessAdvanceReview = false
-    tx.excessAdvanceAmount = 0
-    tx.refund = { isRefundRequired: false, amount: 0, status: 'none' }
+    if (!tx.qualityVerification?.status || !['adjustment_approved', 'dispute_open', 'seller_response_pending', 'seller_rejected', 'admin_review', 'seller_accepted'].includes(tx.qualityVerification.status)) {
+      tx.excessAdvanceReview = false
+      tx.excessAdvanceAmount = 0
+      tx.refund = { isRefundRequired: false, amount: 0, status: 'none' }
+    }
 
     // Fetch seller's latest payment preferences & bank details snapshot
     try {

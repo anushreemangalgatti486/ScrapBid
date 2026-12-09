@@ -12,6 +12,7 @@ import {
 import { formatDistanceToNow, format } from 'date-fns'
 import toast from 'react-hot-toast'
 import { getImageUrl } from '../utils/imageUrl'
+import { SellerReviewsList } from '../components/common/SellerRatingSection'
 import './MaterialDetailPage.css'
 
 function Countdown({ endTime }) {
@@ -476,11 +477,18 @@ export default function MaterialDetailPage() {
               </div>
               <div>
                 <strong>{material.seller?.businessName || 'Verified Seller'}</strong>
-                <div style={{ display: 'flex', gap: 6, marginTop: 4 }}>
+                <div style={{ display: 'flex', gap: 6, marginTop: 4, flexWrap: 'wrap', alignItems: 'center' }}>
                   {material.seller?.verificationStatus === 'approved' && <span className="badge badge-green"><CheckCircle2 size={11} /> KYC Verified</span>}
                 </div>
               </div>
             </div>
+            {material.seller?._id && (
+              <SellerReviewsList
+                sellerId={material.seller._id}
+                initialAverage={material.seller?.ratingAverage || 0}
+                initialCount={material.seller?.ratingCount || 0}
+              />
+            )}
           </div>
         </div>
       </div>

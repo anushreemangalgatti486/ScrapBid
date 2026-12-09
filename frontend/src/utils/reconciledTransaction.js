@@ -9,7 +9,16 @@ export function getReconciled(tx) {
   const ratePerKg = Number(tx.ratePerKg ?? tx.bidAmount ?? 0)
   const initialQuantity = Number(tx.initialQuantity ?? tx.quantity ?? 1)
   const effectiveWeight = Number(tx.verifiedWeight || tx.finalWeighment || initialQuantity)
-  const scrapValue = Number(tx.materialTotal ?? tx.finalAmount ?? tx.totalAmount ?? Math.round(ratePerKg * effectiveWeight))
+  const originalScrapValue = Math.round(ratePerKg * effectiveWeight)
+  const qv = tx.qualityVerification || {}
+  const qualityStatus = qv.status || 'quality_check_pending'
+  const isQualityDisputeOpen = ['dispute_open', 'seller_response_pending', 'seller_rejected', 'admin_review', 'seller_accepted'].includes(qualityStatus)
+  const hasApprovedQualityAdjustment = qualityStatus === 'adjustment_approved'
+  const approvedQualityDeduction = hasApprovedQualityAdjustment
+    ? Math.max(0, Math.min(originalScrapValue, Math.round(Number(qv.financialAdjustment?.approvedDeduction ?? qv.adminDecision?.approvedDeduction ?? 0))))
+    : 0
+  const scrapValue = Number(tx.materialTotal ?? tx.finalAmount ?? tx.totalAmount ?? Math.max(0, originalScrapValue - approvedQualityDeduction))
+  const approvedFinalAmount = hasApprovedQualityAdjustment ? scrapValue : null
   const buyerCommissionRate = Number(tx.buyerCommissionRate ?? 1)
   const sellerCommissionRate = Number(tx.sellerCommissionRate ?? 1)
   const buyerCommission = Number(tx.buyerCommission ?? Math.round((scrapValue * buyerCommissionRate) / 100))
@@ -28,6 +37,12 @@ export function getReconciled(tx) {
     initialQuantity,
     hasVerifiedOrSubmittedWeight: Boolean(tx.verifiedWeight || tx.finalWeighment),
     effectiveWeight,
+    originalScrapValue,
+    approvedQualityDeduction,
+    approvedFinalAmount,
+    hasApprovedQualityAdjustment,
+    isQualityDisputeOpen,
+    qualityStatus,
     scrapValue,
     buyerCommissionRate,
     sellerCommissionRate,
@@ -45,6 +60,9 @@ export function getReconciled(tx) {
     buyerPaidTotal: (tx.advancePaid ? buyerAdvanceAmount : 0) + (tx.balancePaid ? buyerBalanceAmount : 0),
     buyerOutstandingBalance: Number(tx.remainingBalance ?? Math.max(0, totalBuyerPayable - (tx.advancePaid ? buyerAdvanceAmount : 0) - (tx.balancePaid ? buyerBalanceAmount : 0))),
     excessAdvanceAmount: Number(tx.excessAdvanceAmount ?? 0),
+    isRefundPending: Boolean(Number(tx.excessAdvanceAmount ?? 0) > 0 && !['processed', 'credited'].includes(tx.refund?.status || 'none')),
+    refundStatus: tx.refund?.status || 'none',
+    refundAmount: Number(tx.refund?.amount ?? tx.excessAdvanceAmount ?? 0),
     sellerAdvanceAmount,
     sellerBalanceAmount,
     sellerAdvanceReceivedAmount: tx.advancePaid ? sellerAdvanceAmount : 0,

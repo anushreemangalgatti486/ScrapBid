@@ -7,7 +7,7 @@ const { uploadMaterialImages, getFileUrl } = require('../middleware/upload')
 const { collapseSpaces, validatePositiveNumber } = require('../utils/validators')
 
 // Helper to build safe public material object (never exposes minAcceptablePrice)
-const safePopulate = 'name email role verificationStatus businessName'
+const safePopulate = 'name email role verificationStatus businessName ratingAverage ratingCount'
 
 // GET /api/materials — public listing
 router.get('/', async (req, res) => {
@@ -231,6 +231,14 @@ router.put('/:id', protect, restrictTo('seller', 'admin'), async (req, res) => {
     // Check if seller has accepted the highest bid / auction is closed with a winner
     const isAcceptedOrSold = material.auction?.status === 'closed' || Boolean(material.auction?.winner)
 
+    if (req.user.role === 'seller' && (isAcceptedOrSold || (material.bidsCount || 0) > 0)) {
+      if (req.body.images !== undefined || req.body.imagePublicIds !== undefined) {
+        return res.status(400).json({
+          message: 'Original listing images are preserved as audit evidence and cannot be overwritten after bidding or sale.',
+        })
+      }
+    }
+
     if (isAcceptedOrSold) {
       // After accepting the highest bid, seller CANNOT change any material information except pickup address/location & delivery terms
       const lockedFields = ['name', 'description', 'specifications', 'grade', 'quantity', 'unit', 'stockAvailability', 'minAcceptablePrice']
@@ -379,6 +387,23 @@ router.post('/:id/accept-bid', protect, restrictTo('seller', 'admin'), async (re
       paymentStatus:   'PENDING',
       paymentMethod:   'none',
       paymentProvider: 'none',
+      qualityVerification: {
+        status: 'quality_check_pending',
+        originalListing: {
+          imageUrl:     material.images?.[0] || '',
+          imageUrls:    Array.isArray(material.images) ? [...material.images] : [],
+          materialName: material.name || '',
+          materialType: material.materialType || '',
+          category:     material.category || '',
+          grade:        material.grade || '',
+          description:  material.description || '',
+          capturedAt:   now,
+        },
+        financialAdjustment: {
+          originalWinningBid:        bidUnitRate,
+          originalTransactionAmount: scrapTotal,
+        },
+      },
     })
 
     await createNotification(

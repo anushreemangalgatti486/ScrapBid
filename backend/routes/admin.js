@@ -481,9 +481,9 @@ router.get('/transactions', async (req, res) => {
   try {
     const txns = await Transaction.find()
       .sort({ createdAt: -1 })
-      .populate('material', 'name category unit')
+      .populate('material', 'name category materialType grade description images unit')
       .populate('buyer',  'name businessName email phone')
-      .populate('seller', 'name businessName email phone')
+      .populate('seller', 'name businessName email phone ratingAverage ratingCount')
       .lean()
 
     await healAndReconcileTransactions(txns)

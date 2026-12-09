@@ -30,6 +30,8 @@ import EvidenceModal from '../common/EvidenceModal'
 import { getImageUrl } from '../../utils/imageUrl'
 import { getReconciled } from '../../utils/reconciledTransaction'
 import TransactionReceiptModal from '../common/TransactionReceiptModal'
+import QualityVerificationPanel from '../common/QualityVerificationPanel'
+import { SellerRatingBadge } from '../common/SellerRatingSection'
 import AnimatedText from '../ui/animated-text'
 import './SellerComponents.css'
 
@@ -1009,47 +1011,73 @@ export default function SellerTransactions({ setTitle }) {
 
                     {/* COMPLETED CARD */}
                     {isCompleted && (
-                      <div
-                        style={{
-                          background: '#dcfce7',
-                          border: '1.5px solid #86efac',
-                          borderRadius: 12,
-                          padding: 16,
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          flexWrap: 'wrap',
-                          gap: 12,
-                        }}
-                      >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                          <CheckCircle2 size={20} color="#166534" />
-                          <div>
-                            <strong style={{ color: '#14532d', fontSize: '0.95rem' }}>
-                              Order Completed &amp; Seller Payout Reconciled
-                            </strong>
-                            <div style={{ fontSize: '0.8rem', color: '#166534', marginTop: 2 }}>
-                              Net Payout: ₹{sellerPayout.toLocaleString('en-IN')} (Scrap ₹{materialTotal.toLocaleString('en-IN')} − {sellerCommissionRate}% Fee ₹{sellerCommission.toLocaleString('en-IN')}) via {tx.paymentMethod?.toUpperCase() || 'Settlement'}.
+                      <>
+                        <div
+                          style={{
+                            background: '#dcfce7',
+                            border: '1.5px solid #86efac',
+                            borderRadius: 12,
+                            padding: 16,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            flexWrap: 'wrap',
+                            gap: 12,
+                          }}
+                        >
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                            <CheckCircle2 size={20} color="#166534" />
+                            <div>
+                              <strong style={{ color: '#14532d', fontSize: '0.95rem' }}>
+                                Order Completed &amp; Seller Payout Reconciled
+                              </strong>
+                              <div style={{ fontSize: '0.8rem', color: '#166534', marginTop: 2 }}>
+                                Net Payout: ₹{sellerPayout.toLocaleString('en-IN')} (Scrap ₹{materialTotal.toLocaleString('en-IN')} − {sellerCommissionRate}% Fee ₹{sellerCommission.toLocaleString('en-IN')}) via {tx.paymentMethod?.toUpperCase() || 'Settlement'}.
+                              </div>
                             </div>
                           </div>
+
+                          <button
+                            className="btn btn-primary"
+                            style={{
+                              background: '#166534',
+                              borderColor: '#166534',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: 6,
+                              fontWeight: 700,
+                            }}
+                            onClick={() => setReceiptModalTx(tx)}
+                          >
+                            <FileText size={15} /> Download / Print Official Receipt
+                          </button>
                         </div>
 
-                        <button
-                          className="btn btn-primary"
-                          style={{
-                            background: '#166534',
-                            borderColor: '#166534',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: 6,
-                            fontWeight: 700,
-                          }}
-                          onClick={() => setReceiptModalTx(tx)}
-                        >
-                          <FileText size={15} /> Download / Print Official Receipt
-                        </button>
-                      </div>
+                        {tx.sellerRating?.rating && (
+                          <div style={{ marginTop: 12, padding: '10px 14px', borderRadius: 10, background: '#fefce8', border: '1px solid #fde047', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+                            <span style={{ fontSize: '0.82rem', fontWeight: 700, color: '#713f12' }}>
+                              Buyer Rated This Order: {tx.sellerRating.rating}/5 Stars {tx.sellerRating.review ? `— "${tx.sellerRating.review}"` : ''}
+                            </span>
+                            <SellerRatingBadge average={tx.sellerRating.rating} count={1} compact />
+                          </div>
+                        )}
+                      </>
                     )}
+
+                    {/* Scrap Quality Inspection & Dispute Panel */}
+                    <div style={{ marginTop: 16 }}>
+                      <QualityVerificationPanel
+                        tx={tx}
+                        role="seller"
+                        onUpdated={(updatedTx) => {
+                          if (updatedTx?._id) {
+                            setTxns(prev => prev.map(item => (item._id === updatedTx._id ? updatedTx : item)))
+                          } else {
+                            loadTxns()
+                          }
+                        }}
+                      />
+                    </div>
                   </div>
                 )}
               </div>

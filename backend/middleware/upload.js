@@ -30,6 +30,12 @@ const CLOUDINARY_QR_OPTIONS = {
   allowed_formats: ['jpg', 'jpeg', 'png', 'webp'],
   transformation: [{ width: 800, height: 800, crop: 'limit', quality: 'auto:best' }],
 }
+const CLOUDINARY_QUALITY_OPTIONS = {
+  folder: 'scrapbid/quality',
+  resource_type: 'image',
+  allowed_formats: ['jpg', 'jpeg', 'png', 'webp'],
+  transformation: [{ width: 1200, height: 1200, crop: 'limit', quality: 'auto:good' }],
+}
 
 const cleanEnv = (val) => {
   if (typeof val !== 'string') return ''
@@ -288,6 +294,87 @@ exports.uploadQrCode = (req, res, next) => {
         firstError = outcome.reason instanceof Error
           ? outcome.reason
           : new Error(outcome.reason?.message || 'Cloudinary QR upload failed')
+      }
+    })
+
+    if (firstError) {
+      if (uploadedPublicIds.length > 0) {
+        await Promise.allSettled(uploadedPublicIds.map((id) => deleteFromCloudinary(id)))
+      }
+      return next(firstError)
+    }
+
+    return next()
+  })
+}
+
+const qualityFields = [
+  { name: 'actualImage', maxCount: 1 },
+  { name: 'image', maxCount: 1 },
+  { name: 'images', maxCount: 5 },
+  { name: 'additionalImages', maxCount: 5 },
+]
+
+const qualityImageOptions = {
+  limits: { fileSize: 5 * 1024 * 1024 }, // 5MB per photo
+  fileFilter: (req, file, cb) => {
+    if (isAllowedImageFile(file)) {
+      cb(null, true)
+    } else {
+      cb(new Error('Only JPG, PNG, and WEBP image files (max 5MB) are allowed for quality verification.'))
+    }
+  },
+}
+
+const qualityMemoryUpload = multer({
+  storage: multer.memoryStorage(),
+  ...qualityImageOptions,
+}).fields(qualityFields)
+
+const qualityDiskUpload = multer({
+  storage: localDiskStorage,
+  ...qualityImageOptions,
+}).fields(qualityFields)
+
+exports.uploadQualityImages = (req, res, next) => {
+  if (!cloudinaryConfigured) {
+    return qualityDiskUpload(req, res, next)
+  }
+
+  qualityMemoryUpload(req, res, async (err) => {
+    if (err) return next(err)
+
+    const allFiles = [
+      ...(req.files?.actualImage || []),
+      ...(req.files?.image || []),
+      ...(req.files?.images || []),
+      ...(req.files?.additionalImages || []),
+    ]
+    if (allFiles.length === 0) return next()
+
+    const settled = await Promise.allSettled(
+      allFiles.map((file) => uploadBufferToCloudinary(file.buffer, CLOUDINARY_QUALITY_OPTIONS))
+    )
+
+    const uploadedPublicIds = []
+    let firstError = null
+
+    settled.forEach((outcome, idx) => {
+      const file = allFiles[idx]
+      delete file.buffer
+
+      if (outcome.status === 'fulfilled') {
+        const result = outcome.value
+        file.secure_url = result.secure_url
+        file.path       = result.secure_url
+        file.filename   = result.public_id
+        file.public_id  = result.public_id
+        file.size       = result.bytes || file.size
+        uploadedPublicIds.push(result.public_id)
+      } else if (!firstError) {
+        firstError = outcome.reason instanceof Error
+          ? outcome.reason
+          : new Error(outcome.reason?.message || 'Cloudinary quality upload failed')
       }
     })
 
