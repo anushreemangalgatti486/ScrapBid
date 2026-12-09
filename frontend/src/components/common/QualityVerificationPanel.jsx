@@ -17,6 +17,7 @@ import {
   ArrowUpRight,
   ThumbsUp,
   ThumbsDown,
+  RefreshCw,
 } from 'lucide-react'
 import { format } from 'date-fns'
 import toast from 'react-hot-toast'
@@ -65,13 +66,20 @@ export default function QualityVerificationPanel({ tx, role = 'buyer', onUpdated
   // Zoom Lightbox
   const [zoomImg, setZoomImg] = useState(null)
 
-  // Buyer upload actual scrap image state
+  // Buyer upload actual scrap image state (camera capture only)
   const [pendingFiles, setPendingFiles] = useState([])
   const [pendingPreviews, setPendingPreviews] = useState([])
   const [photoCaption, setPhotoCaption] = useState('')
   const [uploadingPhotos, setUploadingPhotos] = useState(false)
-  const fileInputRef = useRef(null)
   const cameraInputRef = useRef(null)
+
+  // Live WebRTC Camera Modal state
+  const [cameraOpen, setCameraOpen] = useState(false)
+  const [cameraError, setCameraError] = useState('')
+  const [cameraStarting, setCameraStarting] = useState(false)
+  const [facingMode, setFacingMode] = useState('environment')
+  const videoRef = useRef(null)
+  const streamRef = useRef(null)
 
   // Buyer report discrepancy form state
   const [showReportForm, setShowReportForm] = useState(defaultOpenReport)
@@ -114,6 +122,136 @@ export default function QualityVerificationPanel({ tx, role = 'buyer', onUpdated
     }
   }, [pendingPreviews])
 
+  const stopCameraStream = () => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((t) => {
+        try { t.stop() } catch {}
+      })
+      streamRef.current = null
+    }
+    if (videoRef.current) {
+      videoRef.current.srcObject = null
+    }
+  }
+
+  const startCameraStream = async (preferredFacing = facingMode) => {
+    setCameraError('')
+    setCameraStarting(true)
+    stopCameraStream()
+
+    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+      setCameraStarting(false)
+      setCameraError('Live browser camera is unavailable in this context (HTTPS or localhost is required).')
+      return
+    }
+
+    const attempts = [
+      { video: { facingMode: { ideal: preferredFacing }, width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false },
+      { video: { facingMode: preferredFacing }, audio: false },
+      { video: true, audio: false },
+    ]
+
+    let acquired = null
+    let lastErr = null
+    for (const constraints of attempts) {
+      try {
+        acquired = await navigator.mediaDevices.getUserMedia(constraints)
+        if (acquired) break
+      } catch (err) {
+        lastErr = err
+        if (err?.name === 'NotAllowedError' || err?.name === 'PermissionDeniedError') {
+          break
+        }
+      }
+    }
+
+    setCameraStarting(false)
+
+    if (!acquired) {
+      const msg =
+        lastErr?.name === 'NotAllowedError' || lastErr?.name === 'PermissionDeniedError'
+          ? 'Camera permission was denied. Allow camera access in your browser address bar and retry.'
+          : lastErr?.name === 'NotFoundError' || lastErr?.name === 'DevicesNotFoundError'
+            ? 'No camera device was detected on this device.'
+            : lastErr?.name === 'NotReadableError'
+              ? 'Your camera is currently busy or used by another app. Close other camera apps and retry.'
+              : lastErr?.message || 'Unable to access camera.'
+      setCameraError(msg)
+      return
+    }
+
+    streamRef.current = acquired
+    if (videoRef.current) {
+      videoRef.current.srcObject = acquired
+      videoRef.current.play().catch(() => {})
+    }
+  }
+
+  const openCameraModal = () => {
+    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+      cameraInputRef.current?.click()
+      return
+    }
+    setCameraOpen(true)
+    startCameraStream(facingMode)
+  }
+
+  const closeCameraModal = () => {
+    stopCameraStream()
+    setCameraOpen(false)
+    setCameraError('')
+  }
+
+  const handleFlipCamera = () => {
+    const nextFacing = facingMode === 'environment' ? 'user' : 'environment'
+    setFacingMode(nextFacing)
+    startCameraStream(nextFacing)
+  }
+
+  const handleCaptureFrame = () => {
+    const video = videoRef.current
+    if (!video || !streamRef.current) {
+      toast.error('Camera stream is not ready yet.')
+      return
+    }
+    const width = video.videoWidth || 1280
+    const height = video.videoHeight || 720
+    if (!width || !height) {
+      toast.error('Waiting for camera frame. Please try again.')
+      return
+    }
+    const canvas = document.createElement('canvas')
+    canvas.width = width
+    canvas.height = height
+    const ctx = canvas.getContext('2d')
+    ctx.drawImage(video, 0, 0, width, height)
+    canvas.toBlob(
+      (blob) => {
+        if (!blob) {
+          toast.error('Failed to capture image from camera.')
+          return
+        }
+        const capturedFile = new File([blob], `scrap-camera-${Date.now()}.jpg`, { type: 'image/jpeg' })
+        handleFilesSelected([capturedFile])
+        closeCameraModal()
+        toast.success('Photo captured! Click "Save Photo(s)" to upload.')
+      },
+      'image/jpeg',
+      0.9
+    )
+  }
+
+  useEffect(() => {
+    if (cameraOpen && videoRef.current && streamRef.current && !videoRef.current.srcObject) {
+      videoRef.current.srcObject = streamRef.current
+      videoRef.current.play().catch(() => {})
+    }
+  }, [cameraOpen, cameraStarting])
+
+  useEffect(() => {
+    return () => stopCameraStream()
+  }, [])
+
   if (!tx) return null
 
   const origAmt = r.originalScrapValue || 0
@@ -153,7 +291,7 @@ export default function QualityVerificationPanel({ tx, role = 'buyer', onUpdated
 
   const handleUploadActualPhotos = async () => {
     if (pendingFiles.length === 0) {
-      toast.error('Please capture or choose at least one actual scrap photo first.')
+      toast.error('Please capture at least one actual scrap photo using Use Camera first.')
       return
     }
     setUploadingPhotos(true)
@@ -205,7 +343,7 @@ export default function QualityVerificationPanel({ tx, role = 'buyer', onUpdated
       return
     }
     if (actualImages.length === 0 && pendingFiles.length === 0) {
-      setReportError('Upload or capture at least one actual scrap photograph as evidence.')
+      setReportError('Capture at least one actual scrap photograph using Use Camera before reporting.')
       return
     }
     const dedNum = requestedDeduction.trim() === '' ? 0 : Number(requestedDeduction)
@@ -611,16 +749,16 @@ export default function QualityVerificationPanel({ tx, role = 'buyer', onUpdated
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
             <div>
-              <strong style={{ fontSize: '0.86rem', color: '#1e3a8a' }}>Upload / Capture Actual Scrap Photos</strong>
+              <strong style={{ fontSize: '0.86rem', color: '#1e3a8a' }}>Capture Actual Scrap Photos</strong>
               <p style={{ margin: '2px 0 0', fontSize: '0.76rem', color: '#1e40af' }}>
-                JPG, PNG or WEBP (max 5MB). Stored permanently in Cloudinary alongside listing evidence.
+                Take a live photo using your camera (max 5 photos). Stored permanently in Cloudinary alongside listing evidence.
               </p>
             </div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <input
                 ref={cameraInputRef}
                 type="file"
-                accept="image/jpeg,image/png,image/webp"
+                accept="image/*"
                 capture="environment"
                 style={{ display: 'none' }}
                 onChange={(e) => {
@@ -628,30 +766,13 @@ export default function QualityVerificationPanel({ tx, role = 'buyer', onUpdated
                   e.target.value = ''
                 }}
               />
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                multiple
-                style={{ display: 'none' }}
-                onChange={(e) => {
-                  handleFilesSelected(e.target.files)
-                  e.target.value = ''
-                }}
-              />
               <button
                 type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={() => cameraInputRef.current?.click()}
+                className="btn btn-primary btn-sm"
+                onClick={openCameraModal}
+                style={{ background: '#1e40af', borderColor: '#1e40af', display: 'inline-flex', alignItems: 'center', gap: 6 }}
               >
                 <Camera size={14} /> Use Camera
-              </button>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={() => fileInputRef.current?.click()}
-              >
-                <Upload size={14} /> Choose Photo(s)
               </button>
             </div>
           </div>
@@ -1264,6 +1385,117 @@ export default function QualityVerificationPanel({ tx, role = 'buyer', onUpdated
                 </span>
               </div>
             ))}
+          </div>
+        </div>
+      )}
+
+      {/* ── Live Camera Capture Modal ── */}
+      {cameraOpen && (
+        <div
+          onClick={closeCameraModal}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 10000,
+            background: 'rgba(15, 23, 42, 0.88)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 16,
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              background: '#ffffff',
+              borderRadius: 16,
+              maxWidth: 640,
+              width: '100%',
+              overflow: 'hidden',
+              boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.35)',
+            }}
+          >
+            <div style={{ padding: '12px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #e2e8f0' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <Camera size={18} color="#1e40af" />
+                <strong style={{ fontSize: '0.95rem' }}>Capture Actual Scrap Photo</strong>
+              </div>
+              <button type="button" className="btn btn-ghost btn-icon" aria-label="Close camera" onClick={closeCameraModal}>
+                <X size={18} />
+              </button>
+            </div>
+
+            <div style={{ padding: 16, background: '#0f172a', position: 'relative', minHeight: 280, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              {cameraError ? (
+                <div style={{ color: '#fecaca', textAlign: 'center', padding: 16, maxWidth: 420 }}>
+                  <AlertTriangle size={28} style={{ marginBottom: 8 }} />
+                  <p style={{ margin: '0 0 12px', fontSize: '0.86rem', color: '#ffffff' }}>{cameraError}</p>
+                  <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      onClick={() => startCameraStream(facingMode)}
+                    >
+                      <RefreshCw size={14} /> Retry Camera
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={() => {
+                        closeCameraModal()
+                        cameraInputRef.current?.click()
+                      }}
+                    >
+                      <Camera size={14} /> Device Camera Fallback
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <video
+                    ref={videoRef}
+                    autoPlay
+                    playsInline
+                    muted
+                    onLoadedMetadata={(e) => e.currentTarget.play().catch(() => {})}
+                    style={{ width: '100%', maxHeight: '60vh', borderRadius: 10, objectFit: 'contain', background: '#000000' }}
+                  />
+                  {cameraStarting && (
+                    <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: '#ffffff', background: 'rgba(15,23,42,0.7)', gap: 8 }}>
+                      <Loader2 size={26} className="sb-spin" />
+                      <span style={{ fontSize: '0.84rem' }}>Starting camera...</span>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+
+            {!cameraError && (
+              <div style={{ padding: '12px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, background: '#f8fafc', borderTop: '1px solid #e2e8f0' }}>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={handleFlipCamera}
+                  disabled={cameraStarting}
+                >
+                  <RefreshCw size={14} /> Switch Camera
+                </button>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={closeCameraModal}>
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    style={{ background: '#166534', borderColor: '#166534', fontWeight: 700 }}
+                    onClick={handleCaptureFrame}
+                    disabled={cameraStarting}
+                  >
+                    <Camera size={14} /> Capture Photo
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}
