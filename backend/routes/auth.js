@@ -89,9 +89,9 @@ router.post('/login', async (req, res) => {
 
     const userRole = (user.role || '').toLowerCase()
     if (role && userRole !== role) {
-      if (userRole !== 'admin') {
-        return res.status(401).json({ message: `No ${role} account found with this email` })
-      }
+      return res.status(401).json({
+        message: `No ${role} account found with this email. Please select the ${userRole} login tab.`,
+      })
     }
 
     if (!user.password && user.authProvider === 'google') {

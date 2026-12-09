@@ -20,12 +20,22 @@ export default function LoginPage() {
   const navigate = useNavigate()
   const { login } = useAuth()
 
-  const [role,     setRole]     = useState(searchParams.get('role') || 'buyer')
+  const [role,     setRole]     = useState(() => {
+    const r = searchParams.get('role')
+    return ['buyer', 'seller', 'admin'].includes(r) ? r : 'buyer'
+  })
   const [email,    setEmail]    = useState('')
   const [password, setPassword] = useState('')
   const [loading,  setLoading]  = useState(false)
   const [suggestGoogle, setSuggestGoogle] = useState(false)
   const [errors,   setErrors]   = useState({})
+
+  useEffect(() => {
+    const urlRole = searchParams.get('role')
+    if (urlRole && ['buyer', 'seller', 'admin'].includes(urlRole)) {
+      setRole(urlRole)
+    }
+  }, [searchParams])
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -158,9 +168,6 @@ export default function LoginPage() {
                   setEmail(val)
                   setSuggestGoogle(false)
                   if (errors.email) setErrors(prev => ({ ...prev, email: validateEmail(val, { required: true }) }))
-                  if (val.trim().toLowerCase().startsWith('admin@') && role !== 'admin') {
-                    setRole('admin')
-                  }
                 }}
                 onBlur={() => setErrors(prev => ({ ...prev, email: validateEmail(email, { required: true }) }))}
                 aria-invalid={Boolean(errors.email)}

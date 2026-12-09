@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { Users, Truck, ArrowLeft, CheckCircle2, ShieldCheck, AlertCircle } from 'lucide-react'
@@ -21,7 +21,17 @@ export default function RegisterPage() {
   const navigate = useNavigate()
   const { register } = useAuth()
 
-  const [role,    setRole]    = useState(searchParams.get('role') || 'buyer')
+  const [role,    setRole]    = useState(() => {
+    const r = searchParams.get('role')
+    return ['buyer', 'seller'].includes(r) ? r : 'buyer'
+  })
+
+  useEffect(() => {
+    const urlRole = searchParams.get('role')
+    if (urlRole && ['buyer', 'seller'].includes(urlRole)) {
+      setRole(urlRole)
+    }
+  }, [searchParams])
   const [loading, setLoading] = useState(false)
   const [errors,  setErrors]  = useState({})
   const [form,    setForm]    = useState({
