@@ -375,6 +375,16 @@ export default function HomePage() {
               </Link>
             </div>
           </div>
+
+          {/* ── MOBILE ONLY: horizontal Seller / Buyer action buttons (hidden on desktop/laptop) ── */}
+          <div className="hero-mobile-role-actions">
+            <Link to="/auth/register?role=seller" className="btn btn-primary hero-mobile-role-btn">
+              <Factory size={16} /> Seller
+            </Link>
+            <Link to="/auth/register?role=buyer" className="btn hero-buyer-btn hero-mobile-role-btn">
+              <Truck size={16} /> Buyer
+            </Link>
+          </div>
         </div>
 
         {/* ── Down Center: Premium Luxury Scroll Down UI ── */}

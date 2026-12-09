@@ -481,12 +481,75 @@ router.get('/transactions', async (req, res) => {
   try {
     const txns = await Transaction.find()
       .sort({ createdAt: -1 })
-      .populate('material', 'name category materialType grade description images unit')
+      .populate('material', 'name category materialType grade description images unit startingPrice')
       .populate('buyer',  'name businessName email phone')
       .populate('seller', 'name businessName email phone ratingAverage ratingCount')
       .lean()
 
     await healAndReconcileTransactions(txns)
+
+    // Attach ordered bidding history (first bidder -> highest bidder) with bidder business details
+    const materialIds = [...new Set(txns.map(t => t.material?._id?.toString()).filter(Boolean))]
+    const bidsByMaterial = new Map()
+
+    if (materialIds.length > 0) {
+      const allBids = await Bid.find({ material: { $in: materialIds } })
+        .sort({ createdAt: 1, amount: 1 })
+        .populate('bidder', 'name businessName businessType email phone verificationStatus')
+        .lean()
+
+      const bidderIds = [...new Set(allBids.map(b => b.bidder?._id?.toString()).filter(Boolean))]
+      const profiles = bidderIds.length > 0
+        ? await BusinessProfile.find({ user: { $in: bidderIds } }).lean()
+        : []
+      const profileByUser = new Map(profiles.map(p => [p.user?.toString(), p]))
+
+      allBids.forEach((b) => {
+        const matKey = b.material?.toString()
+        if (!matKey) return
+        if (!bidsByMaterial.has(matKey)) bidsByMaterial.set(matKey, [])
+        const bidderId = b.bidder?._id?.toString()
+        const bp = bidderId ? profileByUser.get(bidderId) : null
+
+        bidsByMaterial.get(matKey).push({
+          _id: b._id,
+          amount: b.amount,
+          status: b.status,
+          anonymousLabel: b.anonymousLabel,
+          createdAt: b.createdAt,
+          bidder: b.bidder ? {
+            _id: b.bidder._id,
+            name: b.bidder.name,
+            email: b.bidder.email,
+            phone: b.bidder.phone,
+            verificationStatus: b.bidder.verificationStatus,
+            businessName: bp?.businessName || b.bidder.businessName || '',
+            businessType: bp?.businessType || b.bidder.businessType || '',
+            authorizedPerson: bp?.authorizedPerson || b.bidder.name || '',
+            gstin: bp?.gstin || '',
+            businessRegNo: bp?.businessRegNo || '',
+            address: bp?.address || '',
+            city: bp?.city || '',
+            state: bp?.state || '',
+            pincode: bp?.pincode || '',
+          } : null,
+        })
+      })
+
+      // Guarantee ascending order from first bidder to highest bidder
+      for (const [key, list] of bidsByMaterial.entries()) {
+        list.sort((a, b) => {
+          if ((a.amount || 0) !== (b.amount || 0)) return (a.amount || 0) - (b.amount || 0)
+          return new Date(a.createdAt || 0) - new Date(b.createdAt || 0)
+        })
+        bidsByMaterial.set(key, list)
+      }
+    }
+
+    txns.forEach((t) => {
+      const matKey = t.material?._id?.toString()
+      t.bidHistory = matKey ? (bidsByMaterial.get(matKey) || []) : []
+    })
 
     res.json({ transactions: txns })
   } catch (err) {

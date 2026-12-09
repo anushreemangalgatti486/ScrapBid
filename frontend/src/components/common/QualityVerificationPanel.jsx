@@ -146,7 +146,7 @@ export default function QualityVerificationPanel({ tx, role = 'buyer', onUpdated
     }
 
     const attempts = [
-      { video: { facingMode: { ideal: preferredFacing }, width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false },
+      { video: { facingMode: { ideal: preferredFacing } }, audio: false },
       { video: { facingMode: preferredFacing }, audio: false },
       { video: true, audio: false },
     ]
@@ -187,8 +187,12 @@ export default function QualityVerificationPanel({ tx, role = 'buyer', onUpdated
     }
   }
 
+  const isMobileTouchDevice = () =>
+    /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent || '') ||
+    (window.matchMedia?.('(pointer: coarse)')?.matches && window.innerWidth <= 900)
+
   const openCameraModal = () => {
-    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+    if (isMobileTouchDevice() || !navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
       cameraInputRef.current?.click()
       return
     }
@@ -261,20 +265,65 @@ export default function QualityVerificationPanel({ tx, role = 'buyer', onUpdated
   const activeActualImg = actualImages[selectedActualIdx] || actualImages[0] || null
   const resolvedActualUrl = activeActualImg?.url ? getImageUrl(activeActualImg.url) : ''
 
-  const handleFilesSelected = (fileList) => {
-    const incoming = Array.from(fileList || []).filter((f) =>
-      /^image\/(jpeg|jpg|png|webp)$/i.test(f.type) || /\.(jpeg|jpg|png|webp)$/i.test(f.name)
+  const compressImageIfNeeded = async (file) => {
+    if (!file || file.size <= 1.8 * 1024 * 1024) return file
+    return new Promise((resolve) => {
+      const img = new Image()
+      const objUrl = URL.createObjectURL(file)
+      img.onload = () => {
+        try {
+          const maxDim = 1600
+          const scale = Math.min(1, maxDim / Math.max(img.width || maxDim, img.height || maxDim))
+          const w = Math.max(1, Math.round((img.width || 1200) * scale))
+          const h = Math.max(1, Math.round((img.height || 900) * scale))
+          const canvas = document.createElement('canvas')
+          canvas.width = w
+          canvas.height = h
+          const ctx = canvas.getContext('2d')
+          ctx.drawImage(img, 0, 0, w, h)
+          canvas.toBlob(
+            (blob) => {
+              URL.revokeObjectURL(objUrl)
+              if (!blob) return resolve(file)
+              const cleanName = (file.name || `camera-${Date.now()}`).replace(/\.[^.]+$/, '') + '.jpg'
+              resolve(new File([blob], cleanName, { type: 'image/jpeg' }))
+            },
+            'image/jpeg',
+            0.85
+          )
+        } catch {
+          URL.revokeObjectURL(objUrl)
+          resolve(file)
+        }
+      }
+      img.onerror = () => {
+        URL.revokeObjectURL(objUrl)
+        resolve(file)
+      }
+      img.src = objUrl
+    })
+  }
+
+  const handleFilesSelected = async (fileList) => {
+    const incomingRaw = Array.from(fileList || []).filter((f) =>
+      /^image\//i.test(f.type) || /\.(jpeg|jpg|png|webp|heic|heif)$/i.test(f.name)
     )
-    if (incoming.length === 0) {
-      toast.error('Select valid JPG, PNG, or WEBP images (max 5MB each).')
+    if (incomingRaw.length === 0) {
+      toast.error('Capture a valid camera image (JPG, PNG, or WEBP).')
       return
     }
-    const oversized = incoming.find((f) => f.size > 5 * 1024 * 1024)
-    if (oversized) {
-      toast.error(`"${oversized.name}" exceeds the 5MB limit.`)
+    const tooLarge = incomingRaw.find((f) => f.size > 25 * 1024 * 1024)
+    if (tooLarge) {
+      toast.error(`"${tooLarge.name}" is too large (max 25MB raw photo).`)
       return
     }
-    const combined = [...pendingFiles, ...incoming].slice(0, 5)
+    const processed = await Promise.all(incomingRaw.map(compressImageIfNeeded))
+    const stillOver5Mb = processed.find((f) => f.size > 5 * 1024 * 1024)
+    if (stillOver5Mb) {
+      toast.error(`"${stillOver5Mb.name}" exceeds 5MB even after optimization.`)
+      return
+    }
+    const combined = [...pendingFiles, ...processed].slice(0, 5)
     const nextPreviews = combined.map((f) => ({ name: f.name, url: URL.createObjectURL(f) }))
     pendingPreviews.forEach((p) => p?.url?.startsWith('blob:') && URL.revokeObjectURL(p.url))
     setPendingFiles(combined)
@@ -1411,6 +1460,9 @@ export default function QualityVerificationPanel({ tx, role = 'buyer', onUpdated
               borderRadius: 16,
               maxWidth: 640,
               width: '100%',
+              maxHeight: '92dvh',
+              display: 'flex',
+              flexDirection: 'column',
               overflow: 'hidden',
               boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.35)',
             }}
@@ -1458,7 +1510,7 @@ export default function QualityVerificationPanel({ tx, role = 'buyer', onUpdated
                     playsInline
                     muted
                     onLoadedMetadata={(e) => e.currentTarget.play().catch(() => {})}
-                    style={{ width: '100%', maxHeight: '60vh', borderRadius: 10, objectFit: 'contain', background: '#000000' }}
+                    style={{ width: '100%', maxHeight: '52dvh', borderRadius: 10, objectFit: 'contain', background: '#000000' }}
                   />
                   {cameraStarting && (
                     <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: '#ffffff', background: 'rgba(15,23,42,0.7)', gap: 8 }}>

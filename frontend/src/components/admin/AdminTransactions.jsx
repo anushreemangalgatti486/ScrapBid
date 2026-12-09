@@ -20,6 +20,8 @@ import {
   Printer,
   Banknote,
   RotateCcw,
+  Gavel,
+  Building2,
 } from 'lucide-react'
 import { format } from 'date-fns'
 import toast from 'react-hot-toast'
@@ -105,6 +107,8 @@ export default function AdminTransactions({ setTitle }) {
   const [evidenceModal, setEvidenceModal] = useState({ isOpen: false, title: '', url: '', notes: '' })
   // Audit trail modal state
   const [historyModalTx, setHistoryModalTx] = useState(null)
+  // Bidding history & bidder business details modal state
+  const [bidHistoryModalTx, setBidHistoryModalTx] = useState(null)
   // Official Receipt Modal
   const [receiptModal, setReceiptModal] = useState({ isOpen: false, tx: null })
 
@@ -427,6 +431,7 @@ export default function AdminTransactions({ setTitle }) {
             <thead>
               <tr style={{ background: 'var(--bg-secondary)', borderBottom: '1.5px solid var(--border-light)' }}>
                 <th style={{ padding: '12px 14px' }}>Order ID</th>
+                <th style={{ padding: '12px 14px' }}>Date &amp; Time</th>
                 <th style={{ padding: '12px 14px' }}>Material</th>
                 <th style={{ padding: '12px 14px' }}>Parties</th>
                 <th style={{ padding: '12px 14px' }}>Rate &amp; Weight</th>
@@ -441,7 +446,7 @@ export default function AdminTransactions({ setTitle }) {
             <tbody>
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={10} style={{ textAlign: 'center', color: 'var(--text-muted)', padding: 40 }}>
+                  <td colSpan={11} style={{ textAlign: 'center', color: 'var(--text-muted)', padding: 40 }}>
                     No transactions match the selected filter.
                   </td>
                 </tr>
@@ -469,6 +474,21 @@ export default function AdminTransactions({ setTitle }) {
                         <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 400 }}>
                           #{String(tx._id).slice(-6).toUpperCase()}
                         </div>
+                      </td>
+
+                      {/* Date & Time */}
+                      <td style={{ padding: '12px 14px', whiteSpace: 'nowrap', fontSize: '0.78rem' }}>
+                        <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
+                          {tx.createdAt ? format(new Date(tx.createdAt), 'dd MMM yyyy') : '—'}
+                        </div>
+                        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                          {tx.createdAt ? format(new Date(tx.createdAt), 'hh:mm:ss a') : '—'}
+                        </div>
+                        {tx.completedAt && (
+                          <div style={{ fontSize: '0.68rem', color: '#166534', marginTop: 2, fontWeight: 600 }}>
+                            Settled: {format(new Date(tx.completedAt), 'dd MMM, hh:mm a')}
+                          </div>
+                        )}
                       </td>
 
                       {/* Material */}
@@ -643,6 +663,17 @@ export default function AdminTransactions({ setTitle }) {
                               <RotateCcw size={13} /> Process Refund ({fmtCurrency(tx.refund?.amount || tx.excessAdvanceAmount)})
                             </button>
                           )}
+
+                          {/* Bidding History (First -> Highest Bidder) */}
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            onClick={() => setBidHistoryModalTx(tx)}
+                            title="View bidding history from first bidder to highest bidder with business details"
+                            style={{ padding: '4px 8px', display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: '0.75rem' }}
+                          >
+                            <Gavel size={13} /> Bids ({Array.isArray(tx.bidHistory) ? tx.bidHistory.length : 0})
+                          </button>
 
                           {/* View Receipt Button */}
                           <button
@@ -1042,6 +1073,143 @@ export default function AdminTransactions({ setTitle }) {
 
             <div style={{ padding: '12px 20px', borderTop: '1px solid var(--border-light)', display: 'flex', justifyContent: 'flex-end' }}>
               <button className="btn btn-primary btn-sm" onClick={() => setHistoryModalTx(null)}>
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Bidding History & Bidder Business Details Modal ── */}
+      {bidHistoryModalTx && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 9999,
+            background: 'rgba(15, 23, 42, 0.75)',
+            backdropFilter: 'blur(4px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 16,
+          }}
+          onClick={() => setBidHistoryModalTx(null)}
+        >
+          <div
+            style={{
+              background: '#ffffff',
+              borderRadius: 16,
+              maxWidth: 760,
+              width: '100%',
+              maxHeight: '88vh',
+              overflow: 'hidden',
+              display: 'flex',
+              flexDirection: 'column',
+              boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)',
+            }}
+            onClick={e => e.stopPropagation()}
+          >
+            <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border-light)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <Gavel size={18} color="#166534" />
+                <div>
+                  <h3 style={{ margin: 0, fontSize: '1.08rem', fontWeight: 800 }}>
+                    Bidding History (First Bidder → Highest Bidder)
+                  </h3>
+                  <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginTop: 2 }}>
+                    {bidHistoryModalTx.orderId || `#${String(bidHistoryModalTx._id).slice(-6).toUpperCase()}`} · {bidHistoryModalTx.material?.name || 'Scrap Lot'} · Created{' '}
+                    {bidHistoryModalTx.createdAt ? format(new Date(bidHistoryModalTx.createdAt), 'dd MMM yyyy, hh:mm:ss a') : '—'}
+                  </div>
+                </div>
+              </div>
+              <button className="btn btn-ghost btn-icon" onClick={() => setBidHistoryModalTx(null)}>
+                <X size={20} />
+              </button>
+            </div>
+
+            <div style={{ padding: 20, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 12 }}>
+              {(!bidHistoryModalTx.bidHistory || bidHistoryModalTx.bidHistory.length === 0) ? (
+                <p style={{ color: 'var(--text-muted)', margin: 0 }}>No bids recorded for this transaction lot.</p>
+              ) : (
+                bidHistoryModalTx.bidHistory.map((bid, idx, arr) => {
+                  const isHighest = idx === arr.length - 1
+                  const isFirst = idx === 0
+                  const b = bid.bidder
+                  const locationStr = [b?.address, b?.city, b?.state, b?.pincode].filter(Boolean).join(', ')
+
+                  return (
+                    <div
+                      key={bid._id || idx}
+                      style={{
+                        padding: 14,
+                        borderRadius: 12,
+                        background: isHighest ? '#f0fdf4' : '#f8fafc',
+                        border: isHighest ? '1.5px solid #86efac' : '1px solid #e2e8f0',
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                          <span
+                            style={{
+                              padding: '2px 8px',
+                              borderRadius: 999,
+                              fontSize: '0.72rem',
+                              fontWeight: 800,
+                              background: isHighest ? '#166534' : '#e2e8f0',
+                              color: isHighest ? '#ffffff' : '#334155',
+                            }}
+                          >
+                            #{idx + 1} {isHighest ? 'Highest / Winning Bid' : isFirst ? 'First Bid' : 'Bid'}
+                          </span>
+                          <span style={{ fontSize: '1rem', fontWeight: 900, color: isHighest ? '#166534' : '#0f172a' }}>
+                            ₹{Number(bid.amount || 0).toLocaleString('en-IN')}/{bidHistoryModalTx.unit || 'kg'}
+                          </span>
+                        </div>
+                        <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+                          {bid.createdAt ? format(new Date(bid.createdAt), 'dd MMM yyyy, hh:mm:ss a') : '—'}
+                        </div>
+                      </div>
+
+                      {b ? (
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 8, fontSize: '0.8rem', color: '#334155' }}>
+                          <div>
+                            <div style={{ fontSize: '0.7rem', color: '#64748b', textTransform: 'uppercase', fontWeight: 700 }}>Business Name</div>
+                            <strong>{b.businessName || b.name || '—'}</strong>
+                            {b.businessType && <span style={{ color: '#64748b' }}> ({b.businessType})</span>}
+                          </div>
+                          <div>
+                            <div style={{ fontSize: '0.7rem', color: '#64748b', textTransform: 'uppercase', fontWeight: 700 }}>Contact / Authorized</div>
+                            <div>{b.authorizedPerson || b.name || '—'}</div>
+                            <div style={{ fontSize: '0.75rem', color: '#475569' }}>{b.phone || '—'} · {b.email || '—'}</div>
+                          </div>
+                          <div>
+                            <div style={{ fontSize: '0.7rem', color: '#64748b', textTransform: 'uppercase', fontWeight: 700 }}>GSTIN / Reg No</div>
+                            <div>{b.gstin || b.businessRegNo || 'Not provided'}</div>
+                            {b.verificationStatus && (
+                              <span style={{ fontSize: '0.7rem', fontWeight: 700, color: b.verificationStatus === 'approved' ? '#166534' : '#b45309' }}>
+                                KYC: {b.verificationStatus}
+                              </span>
+                            )}
+                          </div>
+                          {locationStr && (
+                            <div>
+                              <div style={{ fontSize: '0.7rem', color: '#64748b', textTransform: 'uppercase', fontWeight: 700 }}>Business Address</div>
+                              <div style={{ fontSize: '0.76rem' }}>{locationStr}</div>
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        <div style={{ fontSize: '0.8rem', color: '#dc2626' }}>Bidder account unavailable or deleted.</div>
+                      )}
+                    </div>
+                  )
+                })
+              )}
+            </div>
+
+            <div style={{ padding: '12px 20px', borderTop: '1px solid var(--border-light)', display: 'flex', justifyContent: 'flex-end' }}>
+              <button className="btn btn-primary btn-sm" onClick={() => setBidHistoryModalTx(null)}>
                 Close
               </button>
             </div>
